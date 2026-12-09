@@ -1,7 +1,10 @@
 require("dotenv").config();
 const express = require("express"), cors = require("cors"), mongoose = require("mongoose");
 const app = express();
-app.use(cors()); app.use(express.json({ limit: "5mb" }));
+const origins = (process.env.CLIENT_URL || "").split(",").map((x) => x.trim().replace(/\/$/, "")).filter(Boolean);
+app.use(cors(origins.length ? { origin: origins } : undefined)); // set CLIENT_URL in production
+app.use(express.json({ limit: "5mb" }));
+app.get("/api/health", (_, r) => r.json({ ok: true }));
 
 const Employee = mongoose.model("Employee", new mongoose.Schema({
   name: { type: String, required: true }, email: String, role: String, department: String,

@@ -1,4 +1,4 @@
- # Pulse – Team Progress Tracker
+# Pulse – Team Progress Tracker
 React + TypeScript + MUI + Framer Motion (Aceternity-style effects) + Three.js (3D) · Node/Express · MongoDB (Mongoose)
 
 ## Run

@@ -3,6 +3,7 @@ import { Slider } from "@mui/material";
 import { AnimatePresence, motion } from "framer-motion";
 import DashboardIcon from "@mui/icons-material/SpaceDashboardRounded";
 import PeopleIcon from "@mui/icons-material/GroupsRounded";
+import HelpIcon from "@mui/icons-material/HelpOutlineRounded";
 import BoardIcon from "@mui/icons-material/ViewKanbanRounded";
 import SearchIcon from "@mui/icons-material/SearchRounded";
 import AddIcon from "@mui/icons-material/AddRounded";
@@ -10,15 +11,17 @@ import LeftIcon from "@mui/icons-material/ChevronLeftRounded";
 import RightIcon from "@mui/icons-material/ChevronRightRounded";
 import DeleteIcon from "@mui/icons-material/DeleteOutlineRounded";
 import Logo from "./Logo";
+import GuidePage from "./GuidePage";
 import { Aurora, Av, AvatarRing, CountUp, GlowButton, Marquee, TextReveal, TiltCard } from "./ui";
 import { EmployeeForm, Profile, TaskForm } from "./dialogs";
 import { api } from "./api";
 import { Employee, STATUSES, Task } from "./types";
 
 const Hero3D = lazy(() => import("./Hero3D"));
-type View = "home" | "team" | "board";
+type View = "home" | "team" | "board" | "guide";
 const NAV: { key: View; label: string; icon: JSX.Element }[] = [
   { key: "home", label: "Home", icon: <DashboardIcon fontSize="small" /> }, { key: "team", label: "Team", icon: <PeopleIcon fontSize="small" /> }, { key: "board", label: "Board", icon: <BoardIcon fontSize="small" /> },
+  { key: "guide", label: "Guide", icon: <HelpIcon fontSize="small" /> },
 ];
 const stagger = (i: number) => ({ initial: { opacity: 0, y: 26, scale: 0.97 }, animate: { opacity: 1, y: 0, scale: 1 }, transition: { delay: i * 0.06, type: "spring" as const, stiffness: 220, damping: 22 } });
 
@@ -165,6 +168,7 @@ export default function App() {
                     </motion.div>))}</div>
                 </div>))}</div>
             )}
+            {view === "guide" && <GuidePage />}
           </motion.main>
         </AnimatePresence>
       </div>

@@ -112,3 +112,10 @@ h3.t{margin:0 0 16px;font-size:19px;letter-spacing:-.02em}
 @media(max-width:960px){.bento{grid-template-columns:repeat(2,1fr)}.s4{grid-column:span 2}.hero{grid-template-columns:1fr}.cols{grid-template-columns:repeat(2,1fr)}.hero-l{padding:30px}.search input{width:90px}}
 @media(max-width:620px){.bento,.cols{grid-template-columns:1fr}.s4,.s2{grid-column:span 1}.tabs .l span{display:none}.topbar{flex-wrap:wrap;border-radius:28px}.logo-t{display:none}.search{display:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* guide */
+.guide-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;align-items:start}
+.gnum{font-size:44px;font-weight:800;letter-spacing:-.05em;color:transparent;-webkit-text-stroke:1.5px var(--violet);line-height:1;margin-bottom:8px}
+.gsteps{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:10px;line-height:1.5}
+.gsteps li::marker{color:var(--lime);font-weight:700}
+@media(max-width:800px){.guide-grid{grid-template-columns:1fr}}
