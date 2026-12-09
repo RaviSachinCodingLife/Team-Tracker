@@ -1,5 +1,7 @@
 import type { Employee, Task } from "./types";
-const B = import.meta.env.VITE_API_URL || "/api";
+// Accepts "https://host", "https://host/", or "https://host/api" and always ends up as ".../api".
+const raw = ((import.meta.env.VITE_API_URL as string | undefined) || "").trim().replace(/\/+$/, "");
+export const B = !raw ? "/api" : raw.endsWith("/api") ? raw : raw + "/api";
 async function j<T>(p: string, o?: RequestInit): Promise<T> {
   const r = await fetch(B + p, { headers: { "Content-Type": "application/json" }, ...o });
   if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error || r.statusText);

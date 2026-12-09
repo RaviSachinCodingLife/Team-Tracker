@@ -14,7 +14,7 @@ import Logo from "./Logo";
 import GuidePage from "./GuidePage";
 import { Aurora, Av, AvatarRing, CountUp, GlowButton, Marquee, TextReveal, TiltCard } from "./ui";
 import { EmployeeForm, Profile, TaskForm } from "./dialogs";
-import { api } from "./api";
+import { api, B } from "./api";
 import { Employee, STATUSES, Task } from "./types";
 
 const Hero3D = lazy(() => import("./Hero3D"));
@@ -39,7 +39,7 @@ export default function App() {
 
   const load = useCallback(async () => {
     try { const [e, t] = await Promise.all([api.employees(), api.tasks()]); setEmps(e); setTasks(t); setErr(""); }
-    catch (e) { setErr("Can't reach the API. Start the server (cd server && npm start) and make sure MongoDB is running."); console.error(e); }
+    catch (e) { setErr(`Can't reach the API (${B}). ${(e as Error).message}. If the backend is on Render, wait ~60s for it to wake up and retry; also check VITE_API_URL and CLIENT_URL.`); console.error(e); }
     finally { setLoading(false); }
   }, []);
   useEffect(() => { load(); }, [load]);

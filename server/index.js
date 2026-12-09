@@ -2,7 +2,9 @@ require("dotenv").config();
 const express = require("express"), cors = require("cors"), mongoose = require("mongoose");
 const app = express();
 const origins = (process.env.CLIENT_URL || "").split(",").map((x) => x.trim().replace(/\/$/, "")).filter(Boolean);
-app.use(cors(origins.length ? { origin: origins } : undefined)); // set CLIENT_URL in production
+// Allow: origins listed in CLIENT_URL, localhost (dev), and any *.vercel.app (production + preview deploys).
+const allowed = (o) => !o || origins.includes(o.replace(/\/$/, "")) || /^https?:\/\/localhost(:\d+)?$/.test(o) || /^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(o);
+app.use(cors({ origin: (o, cb) => cb(null, allowed(o)) }));
 app.use(express.json({ limit: "5mb" }));
 app.get("/api/health", (_, r) => r.json({ ok: true, db: mongoose.connection.readyState === 1 }));
 
