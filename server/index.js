@@ -4,7 +4,7 @@ const app = express();
 const origins = (process.env.CLIENT_URL || "").split(",").map((x) => x.trim().replace(/\/$/, "")).filter(Boolean);
 app.use(cors(origins.length ? { origin: origins } : undefined)); // set CLIENT_URL in production
 app.use(express.json({ limit: "5mb" }));
-app.get("/api/health", (_, r) => r.json({ ok: true }));
+app.get("/api/health", (_, r) => r.json({ ok: true, db: mongoose.connection.readyState === 1 }));
 
 const Employee = mongoose.model("Employee", new mongoose.Schema({
   name: { type: String, required: true }, email: String, role: String, department: String,
@@ -54,6 +54,20 @@ async function seed() {
   console.log("Seeded demo data");
 }
 
-mongoose.connect(process.env.MONGO_URI || "mongodb://127.0.0.1:27017/pulse_tracker")
-  .then(seed).then(() => app.listen(process.env.PORT || 5000, () => console.log("API on :" + (process.env.PORT || 5000))))
-  .catch((e) => { console.error("MongoDB connection failed:", e.message); process.exit(1); });
+const PORT = process.env.PORT || 5000;
+const URI = process.env.MONGO_URI || "mongodb://127.0.0.1:27017/pulse_tracker";
+if (!process.env.MONGO_URI) console.error("WARNING: MONGO_URI is not set. Add it in your hosting environment variables.");
+
+// Start listening first so the host sees the port open, then connect to MongoDB (retry if it fails).
+app.listen(PORT, "0.0.0.0", () => console.log("API listening on port " + PORT));
+async function connect() {
+  try {
+    await mongoose.connect(URI, { serverSelectionTimeoutMS: 15000 });
+    console.log("MongoDB connected");
+    await seed();
+  } catch (e) {
+    console.error("MongoDB connection failed: " + e.message + " (retrying in 10s)");
+    setTimeout(connect, 10000);
+  }
+}
+connect();
