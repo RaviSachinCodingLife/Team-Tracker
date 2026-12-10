@@ -1,10 +1,10 @@
 import { Box } from "../components/Box";
 import { useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Button, Chip, IconButton, MenuItem, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from "@mui/material";
+import { Button, Chip, IconButton, MenuItem, Table, TableBody, TableCell, TableHead, TableRow, TextField } from "@mui/material";
 import LeftIcon from "@mui/icons-material/ChevronLeftRounded";
 import RightIcon from "@mui/icons-material/ChevronRightRounded";
-import { Card, ErrorBar, Loading, PageHeader, UserAvatar } from "../components/Common";
+import { Card, ErrorBar, Loading, PageHeader, Typography, UserAvatar } from "../components/Common";
 import { fmtDate, fmtMinutes, fmtTime, monthLabel, shiftMonth } from "../lib/util";
 import type { DayStatus, MonthData } from "../lib/types";
 import { useAuth } from "../state/Auth";
@@ -31,7 +31,7 @@ export default function Attendance() {
   const counts = useMemo(() => {
     const out: Record<string, Record<DayStatus, number>> = {};
     if (!d) return out;
-    for (const day of d.days) { const c = { present: 0, absent: 0, leave: 0, not_in: 0, weekend: 0, future: 0, na: 0 } as Record<DayStatus, number>; for (const u of d.users) c[d.cells[u._id][day.date].s]++; out[day.date] = c; }
+    for (const day of d.days) { const c = { present: 0, absent: 0, leave: 0, not_in: 0, weekend: 0, future: 0, na: 0 } as Record<DayStatus, number>; for (const u of d.users) { const st = d.cells[u._id]?.[day.date]?.s; if (st) c[st]++; } out[day.date] = c; }
     return out;
   }, [d]);
   const me = d?.users[0]; const sum = me ? d?.summary[me._id] : undefined;
@@ -66,9 +66,9 @@ export default function Attendance() {
               {WD.map((w) => <div key={w} className="cal-h">{w}</div>)}
               {Array.from({ length: offset }).map((_, i) => <div key={"o" + i} className="cal-c out" />)}
               {d.days.map((day) => {
-                const num = +day.date.slice(8), c = counts[day.date], cell = single && me ? d.cells[me._id][day.date] : null;
+                const num = +day.date.slice(8), c = counts[day.date], cell = single && me ? d.cells[me._id]?.[day.date] ?? null : null;
                 return (
-                  <div key={day.date} className={"cal-c" + (!day.workday ? " we" : "") + (day.date === d.today ? " td" : "") + (sel === day.date ? " sel" : "")} onClick={() => update({ date: day.date })} role="button" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && update({ date: day.date })}>
+                  <div key={day.date} className={"cal-c" + (!day.workday ? " we" : "") + (day.date === d.today ? " td" : "") + (sel === day.date ? " sel" : "")} onClick={() => update({ date: day.date })} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); update({ date: day.date }); } }}>
                     <span className="cal-n">{num}</span>
                     {cell && cell.s !== "future" && cell.s !== "na" && cell.s !== "weekend" && <span className="pill" style={{ background: ST[cell.s].color + "22", color: ST[cell.s].color }}>{ST[cell.s].label}</span>}
                     {cell && cell.s === "present" && <span style={{ fontSize: 11, color: "#64748b" }}>{fmtTime(cell.in)}{cell.mins ? ` · ${(cell.mins / 60).toFixed(1)}h` : ""}</span>}
@@ -91,7 +91,7 @@ export default function Attendance() {
               {!sel && <Typography variant="body2" color="text.secondary">Click any day on the calendar to see who was in, out or on leave.</Typography>}
               {sel && d.cells[d.users[0]?._id ?? ""]?.[sel] && (
                 <Table size="small"><TableHead><TableRow><TableCell>Member</TableCell><TableCell>Status</TableCell><TableCell>In / out</TableCell></TableRow></TableHead>
-                  <TableBody>{d.users.map((u) => { const c = d.cells[u._id][sel]; return (
+                  <TableBody>{d.users.map((u) => { const c = d.cells[u._id]?.[sel]; if (!c) return null; return (
                     <TableRow key={u._id}><TableCell><Box sx={{ display: "flex", alignItems: "center", gap: 1 }}><UserAvatar user={u} size={26} /><Typography variant="body2" sx={{ fontWeight: 600 }}>{u.name}</Typography></Box></TableCell>
                       <TableCell>{c.s === "future" || c.s === "na" ? "-" : <Chip size="small" label={ST[c.s].label} sx={{ bgcolor: ST[c.s].color + "22", color: ST[c.s].color, fontWeight: 700 }} />}</TableCell>
                       <TableCell sx={{ fontSize: 12.5 }}>{c.in ? `${fmtTime(c.in)} to ${c.out ? fmtTime(c.out) : "..."}` : "-"}{c.mins ? <><br />{fmtMinutes(c.mins)} logged</> : null}</TableCell></TableRow>); })}</TableBody></Table>

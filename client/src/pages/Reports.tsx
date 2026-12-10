@@ -1,8 +1,8 @@
 import { Box } from "../components/Box";
 import { useMemo, useState } from "react";
-import { Button, Chip, FormControlLabel, MenuItem, Switch, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField, Typography } from "@mui/material";
+import { Button, Chip, FormControlLabel, MenuItem, Switch, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField } from "@mui/material";
 import PrintIcon from "@mui/icons-material/PrintRounded";
-import { Card, Empty, ErrorBar, Loading, PageHeader, UserAvatar } from "../components/Common";
+import { Card, Empty, ErrorBar, Loading, PageHeader, Typography, UserAvatar } from "../components/Common";
 import Gantt from "../components/Gantt";
 import MemberDialog from "../components/MemberDialog";
 import MemberReport, { RangePicker, useRange } from "../components/MemberReport";
@@ -64,7 +64,7 @@ function TeamReports() {
                   <TableRow key={m.user._id} hover sx={{ cursor: "pointer" }} onClick={() => setOpen(m.user._id)}>
                     <TableCell><Box sx={{ display: "flex", gap: 1.2, alignItems: "center" }}><UserAvatar user={m.user} size={30} /><Box><Typography sx={{ fontWeight: 700, fontSize: 14 }}>{m.user.name}</Typography><Typography variant="caption" color="text.secondary">{m.user.jobTitle}</Typography></Box></Box></TableCell>
                     <TableCell align="center">{m.tasks.completed}/{m.tasks.total}</TableCell>
-                    <TableCell align="center">{m.tasks.onTimeRate === null ? "-" : `${m.tasks.onTimeRate}%`}</TableCell>
+                    <TableCell align="center">{m.tasks.onTimeRate == null ? "-" : `${m.tasks.onTimeRate}%`}</TableCell>
                     <TableCell align="center" sx={{ color: m.tasks.overdue ? "error.main" : undefined, fontWeight: m.tasks.overdue ? 700 : 400 }}>{m.tasks.overdue}</TableCell>
                     <TableCell align="center">{m.hours.logged}h / {m.hours.estimated}h</TableCell>
                     <TableCell align="center">{m.attendance.present}</TableCell><TableCell align="center">{m.attendance.absent}</TableCell><TableCell align="center">{m.attendance.leave}</TableCell>

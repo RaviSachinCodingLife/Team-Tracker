@@ -95,11 +95,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }, [user?._id]);
 
   useEffect(() => { if (user) loadChat(); }, [rev]); // eslint-disable-line react-hooks/exhaustive-deps
-  const users = usersQ.data ?? [];
+  const users = useMemo(() => usersQ.data ?? [], [usersQ.data]);
   const byId = useMemo(() => new Map(users.map((u) => [u._id, u])), [users]);
+  const employees = useMemo(() => users.filter((u) => u.role === "employee" && u.active), [users]);
+  const userById = useCallback((id?: string) => (id ? byId.get(id) : undefined), [byId]);
   const value: DataCtx = {
-    rev, invalidate, users, employees: users.filter((u) => u.role === "employee" && u.active),
-    userById: (id) => (id ? byId.get(id) : undefined),
+    rev, invalidate, users, employees, userById,
     rules: rulesQ.data, today: rulesQ.data?.today ?? new Date().toLocaleDateString("en-CA") /* local date, not UTC */,
     notifs, unread, markRead, chatUnread, online, on, toast,
   };

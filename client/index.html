@@ -2,17 +2,57 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#4f46e5" />
-    <meta name="description" content="Takxila Connect: One Team. One Workspace. Better Together." />
     <title>Takxila Connect</title>
+    <meta name="description" content="Takxila Connect: One Team. One Workspace. Better Together." />
+    <meta name="theme-color" content="#4f46e5" />
+    <meta name="application-name" content="Takxila Connect" />
+
+    <!-- Logo: browser tab, bookmarks, home screen -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+
+    <!-- Link previews (WhatsApp, Slack, LinkedIn, X, etc.) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Takxila Connect" />
+    <meta property="og:title" content="Takxila Connect" />
+    <meta property="og:description" content="One Team. One Workspace. Better Together." />
+    <meta property="og:image" content="/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Takxila Connect logo" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Takxila Connect" />
+    <meta name="twitter:description" content="One Team. One Workspace. Better Together." />
+    <meta name="twitter:image" content="/og-image.png" />
+
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+    <style>
+      /* Splash screen: shown with the logo until the app has loaded. React replaces it automatically. */
+      html, body { margin: 0; background: #f4f6fb; }
+      .splash { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif; color: #111827; }
+      .splash img { width: 84px; height: 84px; border-radius: 22px; box-shadow: 0 14px 34px rgba(79, 70, 229, .35); animation: splash-pulse 1.6s ease-in-out infinite; }
+      .splash b { font-size: 26px; font-weight: 800; letter-spacing: -.5px; }
+      .splash b span { color: #4f46e5; }
+      .splash small { color: #64748b; font-size: 13px; }
+      @keyframes splash-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+      @media (prefers-reduced-motion: reduce) { .splash img { animation: none; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="splash" role="status" aria-live="polite">
+        <img src="/logo.svg" alt="Takxila Connect logo" width="84" height="84" />
+        <b>Takxila <span>Connect</span></b>
+        <small>One Team. One Workspace. Better Together.</small>
+        <noscript>Please enable JavaScript to use Takxila Connect.</noscript>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

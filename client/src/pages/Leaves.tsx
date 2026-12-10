@@ -1,9 +1,9 @@
 import { Box } from "../components/Box";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Alert, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, TextField, Typography } from "@mui/material";
+import { Alert, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, TextField } from "@mui/material";
 import AddIcon from "@mui/icons-material/AddRounded";
-import { Card, Empty, ErrorBar, Loading, PageHeader, UserAvatar } from "../components/Common";
+import { Card, Empty, ErrorBar, Loading, PageHeader, Typography, UserAvatar } from "../components/Common";
 import { post } from "../lib/api";
 import { fmtDate, workingDaysBetween } from "../lib/util";
 import type { Leave } from "../lib/types";
@@ -18,7 +18,7 @@ function ApplyDialog({ onClose }: { onClose: () => void }) {
   const [f, setF] = useState({ type: "casual", from: today, to: today, reason: "" });
   const [err, setErr] = useState(""), [busy, setBusy] = useState(false);
   const days = f.to >= f.from ? workingDaysBetween(f.from, f.to) : 0;
-  const send = async () => { setBusy(true); setErr(""); try { await post("/leaves", f); toast("Leave request sent to your manager"); invalidate(); onClose(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } };
+  const send = async () => { if (busy) return; setBusy(true); setErr(""); try { await post("/leaves", { ...f, reason: f.reason.trim() }); toast("Leave request sent to your manager"); invalidate(); onClose(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } };
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="xs">
       <DialogTitle sx={{ fontWeight: 800 }}>Apply for leave</DialogTitle>
@@ -52,10 +52,11 @@ export default function Leaves() {
   const list = q.data ?? [], pending = list.filter((l) => l.status === "pending"), history = list.filter((l) => l.status !== "pending");
 
   const act = async (l: Leave, path: string, body: object, ok: string) => { setBusy(l._id); try { await post(`/leaves/${l._id}/${path}`, body); toast(ok); invalidate(); await q.reload(); } catch (e) { toast((e as Error).message, "error"); } finally { setBusy(""); } };
-  const Row = ({ l }: { l: Leave }) => {
+  // A plain render function (not a component) so rows are not remounted on each keystroke.
+  const renderRow = (l: Leave) => {
     const u = userById(l.user);
     return (
-      <Box ref={hi === l._id ? hiRef : undefined} sx={{ p: 2, border: "1px solid", borderColor: hi === l._id ? "primary.main" : "#e8ebf3", boxShadow: hi === l._id ? "0 0 0 3px rgba(79,70,229,.2)" : "none", borderRadius: 3, bgcolor: "#fff" }}>
+      <Box key={l._id} ref={hi === l._id ? hiRef : undefined} sx={{ p: 2, border: "1px solid", borderColor: hi === l._id ? "primary.main" : "#e8ebf3", boxShadow: hi === l._id ? "0 0 0 3px rgba(79,70,229,.2)" : "none", borderRadius: 3, bgcolor: "#fff" }}>
         <Box sx={{ display: "flex", gap: 1.5, alignItems: "center", flexWrap: "wrap" }}>
           {mgr && <UserAvatar user={u} size={40} />}
           <Box sx={{ flex: 1, minWidth: 200 }}>
@@ -69,12 +70,12 @@ export default function Leaves() {
         </Box>
         {mgr && l.status === "pending" && (
           <Box sx={{ display: "flex", gap: 1, mt: 1.5, flexWrap: "wrap" }}>
-            <TextField size="small" label="Note (optional)" value={notes[l._id] || ""} onChange={(e) => setNotes({ ...notes, [l._id]: e.target.value })} sx={{ flex: 1, minWidth: 180 }} />
-            <Button color="error" disabled={busy === l._id} onClick={() => act(l, "decision", { decision: "rejected", note: notes[l._id] }, "Leave rejected")}>Reject</Button>
-            <Button variant="contained" color="success" disabled={busy === l._id} onClick={() => act(l, "decision", { decision: "approved", note: notes[l._id] }, "Leave approved")}>Approve</Button>
+            <TextField size="small" label="Note (optional)" value={notes[l._id] || ""} onChange={(e) => { const v = e.target.value; setNotes((p) => ({ ...p, [l._id]: v })); }} sx={{ flex: 1, minWidth: 180 }} />
+            <Button color="error" disabled={busy === l._id} onClick={() => act(l, "decision", { decision: "rejected", note: (notes[l._id] ?? "").trim() }, "Leave rejected")}>Reject</Button>
+            <Button variant="contained" color="success" disabled={busy === l._id} onClick={() => act(l, "decision", { decision: "approved", note: (notes[l._id] ?? "").trim() }, "Leave approved")}>Approve</Button>
           </Box>
         )}
-        {!mgr && (l.status === "pending" || l.status === "approved") && <Box sx={{ mt: 1 }}><Button size="small" color="warning" disabled={busy === l._id} onClick={() => { if (confirm("Cancel this leave request?")) act(l, "cancel", {}, "Leave cancelled"); }}>Cancel request</Button></Box>}
+        {!mgr && (l.status === "pending" || l.status === "approved") && <Box sx={{ mt: 1 }}><Button size="small" color="warning" disabled={busy === l._id} onClick={() => { if (window.confirm("Cancel this leave request?")) act(l, "cancel", {}, "Leave cancelled"); }}>Cancel request</Button></Box>}
       </Box>
     );
   };
@@ -86,8 +87,8 @@ export default function Leaves() {
       <ErrorBar error={q.error} onRetry={q.reload} />
       <Loading show={q.loading && !q.data} />
       {q.data && list.length === 0 && <Card><Empty title="No leave requests yet" text={mgr ? "Requests from your team will appear here." : "Use Apply for leave when you need time off."} /></Card>}
-      {pending.length > 0 && <><Typography variant="h6" sx={{ mb: 1.2 }}>{mgr ? "Waiting for your decision" : "Pending"} ({pending.length})</Typography><Box sx={{ display: "grid", gap: 1.5, mb: 3 }}>{pending.map((l) => <Row key={l._id} l={l} />)}</Box></>}
-      {history.length > 0 && <><Typography variant="h6" sx={{ mb: 1.2 }}>History</Typography><Box sx={{ display: "grid", gap: 1.5 }}>{history.map((l) => <Row key={l._id} l={l} />)}</Box></>}
+      {pending.length > 0 && <><Typography variant="h6" sx={{ mb: 1.2 }}>{mgr ? "Waiting for your decision" : "Pending"} ({pending.length})</Typography><Box sx={{ display: "grid", gap: 1.5, mb: 3 }}>{pending.map(renderRow)}</Box></>}
+      {history.length > 0 && <><Typography variant="h6" sx={{ mb: 1.2 }}>History</Typography><Box sx={{ display: "grid", gap: 1.5 }}>{history.map(renderRow)}</Box></>}
       {apply && <ApplyDialog onClose={() => setApply(false)} />}
     </>
   );

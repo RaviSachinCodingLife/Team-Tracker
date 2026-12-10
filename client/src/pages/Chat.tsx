@@ -1,11 +1,11 @@
 import { Box } from "../components/Box";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Badge, Button, IconButton, InputAdornment, TextField, Typography } from "@mui/material";
+import { Badge, Button, IconButton, InputAdornment, TextField } from "@mui/material";
 import SendIcon from "@mui/icons-material/SendRounded";
 import BackIcon from "@mui/icons-material/ArrowBackRounded";
 import SearchIcon from "@mui/icons-material/SearchRounded";
-import { Empty, ErrorBar, PageHeader, UserAvatar } from "../components/Common";
+import { Empty, ErrorBar, PageHeader, Typography, UserAvatar } from "../components/Common";
 import { get, post } from "../lib/api";
 import { fmtAgo, fmtTime } from "../lib/util";
 import type { Msg, User } from "../lib/types";
@@ -52,7 +52,7 @@ export default function Chat() {
         <div className="chat-list">
           <Box sx={{ p: 1.5 }}><TextField fullWidth placeholder="Search people" value={search} onChange={(e) => setSearch(e.target.value)} InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> }} /></Box>
           {list.map((c) => (
-            <div key={c.user._id} className={"chat-item" + (sel === c.user._id ? " on" : "")} onClick={() => setSp({ user: c.user._id }, { replace: true })}>
+            <div key={c.user._id} className={"chat-item" + (sel === c.user._id ? " on" : "")} role="button" tabIndex={0} onClick={() => setSp({ user: c.user._id }, { replace: true })} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSp({ user: c.user._id }, { replace: true }); } }}>
               <Badge overlap="circular" variant="dot" color="success" invisible={!online.has(c.user._id)} anchorOrigin={{ vertical: "bottom", horizontal: "right" }}><UserAvatar user={c.user} size={44} /></Badge>
               <Box sx={{ flex: 1, minWidth: 0 }}>
                 <Box sx={{ display: "flex", justifyContent: "space-between", gap: 1 }}><Typography sx={{ fontWeight: c.unread ? 800 : 600 }} noWrap>{c.user.name}</Typography>{c.last && <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>{fmtAgo(c.last.at)}</Typography>}</Box>

@@ -1,9 +1,8 @@
 import { Box } from "./Box";
 import { useMemo } from "react";
-import { Typography } from "@mui/material";
 import { HEALTH, addDays, dayNum, fmtShort } from "../lib/util";
 import type { Health, Task } from "../lib/types";
-import { UserAvatar } from "./Common";
+import { Typography, UserAvatar } from "./Common";
 import { useData } from "../state/Data";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

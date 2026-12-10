@@ -3,9 +3,15 @@ const raw = ((import.meta.env.VITE_API_URL as string | undefined) || "").trim().
 export const API = !raw ? "/api" : raw.endsWith("/api") ? raw : raw + "/api";
 export const SOCKET_URL = raw ? raw.replace(/\/api$/, "") : window.location.origin;
 
-let token: string | null = localStorage.getItem("tc_token");
+// Some browsers (private mode, blocked cookies) throw when localStorage is touched, so every access is guarded.
+const store = {
+  get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } },
+  del: (k: string) => { try { localStorage.removeItem(k); } catch { /* ignore */ } },
+};
+let token: string | null = store.get("tc_token");
 export const getToken = () => token;
-export const setToken = (t: string | null) => { token = t; if (t) localStorage.setItem("tc_token", t); else localStorage.removeItem("tc_token"); };
+export const setToken = (t: string | null) => { token = t; if (t) store.set("tc_token", t); else store.del("tc_token"); };
 
 export class ApiError extends Error {
   status: number; code?: string;

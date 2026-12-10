@@ -1,6 +1,6 @@
 import { Box } from "../components/Box";
-import { Chip, Typography } from "@mui/material";
-import { Card, PageHeader } from "../components/Common";
+import { Chip } from "@mui/material";
+import { Card, PageHeader, Typography } from "../components/Common";
 import { useData } from "../state/Data";
 
 const LIVE: [string, string][] = [

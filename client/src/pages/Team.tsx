@@ -1,10 +1,10 @@
 import { Box } from "../components/Box";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Button, Chip, FormControlLabel, InputAdornment, Switch, TextField, Typography } from "@mui/material";
+import { Button, Chip, FormControlLabel, InputAdornment, Switch, TextField } from "@mui/material";
 import AddIcon from "@mui/icons-material/AddRounded";
 import SearchIcon from "@mui/icons-material/SearchRounded";
-import { Card, Empty, PageHeader, UserAvatar } from "../components/Common";
+import { Card, Empty, PageHeader, Typography, UserAvatar } from "../components/Common";
 import MemberDialog from "../components/MemberDialog";
 import UserForm, { CredentialsDialog } from "../components/UserForm";
 import { useAuth } from "../state/Auth";
@@ -19,9 +19,14 @@ export default function Team() {
   const [adding, setAdding] = useState(false), [creds, setCreds] = useState<{ email: string; password: string } | null>(null);
   const member = sp.get("member");
 
-  const visible = users.filter((u) => inactive || u.active);
-  const depts = ["All", ...Array.from(new Set(visible.map((u) => u.department).filter(Boolean))) as string[]];
-  const shown = useMemo(() => visible.filter((u) => (dept === "All" || u.department === dept) && [u.name, u.jobTitle, u.department, u.email, ...u.skills].join(" ").toLowerCase().includes(q.toLowerCase())), [visible, dept, q]);
+  const visible = useMemo(() => users.filter((u) => inactive || u.active), [users, inactive]);
+  const depts = useMemo(() => ["All", ...(Array.from(new Set(visible.map((u) => u.department).filter(Boolean))) as string[])], [visible]);
+  // If the chosen department disappears (e.g. "Show deactivated" turned off), fall back to All instead of showing nothing.
+  const activeDept = depts.includes(dept) ? dept : "All";
+  const shown = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    return visible.filter((u) => (activeDept === "All" || u.department === activeDept) && [u.name, u.jobTitle, u.department, u.email, ...(u.skills ?? [])].filter(Boolean).join(" ").toLowerCase().includes(s));
+  }, [visible, activeDept, q]);
 
   return (
     <>
@@ -29,7 +34,7 @@ export default function Team() {
         actions={mgr ? <Button variant="contained" startIcon={<AddIcon />} onClick={() => setAdding(true)}>Add member</Button> : undefined} />
       <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap", mb: 2, alignItems: "center" }}>
         <TextField placeholder="Search by name, role, skill" value={q} onChange={(e) => setQ(e.target.value)} sx={{ minWidth: 260, bgcolor: "#fff", borderRadius: 2 }} InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> }} />
-        <Box sx={{ display: "flex", gap: 0.8, flexWrap: "wrap" }}>{depts.map((d) => <Chip key={d} label={d} clickable onClick={() => setDept(d)} color={dept === d ? "primary" : "default"} variant={dept === d ? "filled" : "outlined"} />)}</Box>
+        <Box sx={{ display: "flex", gap: 0.8, flexWrap: "wrap" }}>{depts.map((d) => <Chip key={d} label={d} clickable onClick={() => setDept(d)} color={activeDept === d ? "primary" : "default"} variant={activeDept === d ? "filled" : "outlined"} />)}</Box>
         {mgr && <FormControlLabel control={<Switch checked={inactive} onChange={(e) => setInactive(e.target.checked)} />} label="Show deactivated" />}
       </Box>
       {users.length === 0 && <Empty title="Loading team..." />}
@@ -44,7 +49,7 @@ export default function Team() {
                 <Typography variant="caption" color="text.secondary" noWrap sx={{ display: "block" }}>{[u.department, u.location].filter(Boolean).join(" · ")}</Typography>
               </Box>
             </Box>
-            {u.skills.length > 0 && <Box sx={{ display: "flex", gap: 0.6, flexWrap: "wrap", mt: 1.5 }}>{u.skills.slice(0, 4).map((s) => <Chip key={s} size="small" label={s} variant="outlined" />)}</Box>}
+            {(u.skills ?? []).length > 0 && <Box sx={{ display: "flex", gap: 0.6, flexWrap: "wrap", mt: 1.5 }}>{(u.skills ?? []).slice(0, 4).map((s) => <Chip key={s} size="small" label={s} variant="outlined" />)}</Box>}
             {!u.active && <Chip size="small" color="error" label="Deactivated" sx={{ mt: 1 }} />}
           </Card>
         ))}
