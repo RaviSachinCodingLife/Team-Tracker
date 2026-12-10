@@ -1,5 +1,6 @@
+import { Box } from "../components/Box";
 import { useMemo, useState } from "react";
-import { Box, Button, Chip, FormControlLabel, MenuItem, Switch, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField, Typography } from "@mui/material";
+import { Button, Chip, FormControlLabel, MenuItem, Switch, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField, Typography } from "@mui/material";
 import PrintIcon from "@mui/icons-material/PrintRounded";
 import { Card, Empty, ErrorBar, Loading, PageHeader, UserAvatar } from "../components/Common";
 import Gantt from "../components/Gantt";

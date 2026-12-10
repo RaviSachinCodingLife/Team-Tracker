@@ -13,7 +13,7 @@ export function useFetch<T>(path: string | null, rev: number) {
   const [loading, setLoading] = useState(!!path);
   const seq = useRef(0);
   const load = useCallback(async () => {
-    if (!path) return;
+    if (!path) { seq.current++; setData(null); setError(""); setLoading(false); return; } // clear on logout
     const my = ++seq.current;
     try { const d = await get<T>(path); if (my === seq.current) { setData(d); setError(""); } }
     catch (e) { if (my === seq.current) setError((e as Error).message); }
@@ -100,7 +100,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const value: DataCtx = {
     rev, invalidate, users, employees: users.filter((u) => u.role === "employee" && u.active),
     userById: (id) => (id ? byId.get(id) : undefined),
-    rules: rulesQ.data, today: rulesQ.data?.today ?? new Date().toISOString().slice(0, 10),
+    rules: rulesQ.data, today: rulesQ.data?.today ?? new Date().toLocaleDateString("en-CA") /* local date, not UTC */,
     notifs, unread, markRead, chatUnread, online, on, toast,
   };
   return (

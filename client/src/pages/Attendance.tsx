@@ -1,6 +1,7 @@
+import { Box } from "../components/Box";
 import { useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Box, Button, Chip, IconButton, MenuItem, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from "@mui/material";
+import { Button, Chip, IconButton, MenuItem, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from "@mui/material";
 import LeftIcon from "@mui/icons-material/ChevronLeftRounded";
 import RightIcon from "@mui/icons-material/ChevronRightRounded";
 import { Card, ErrorBar, Loading, PageHeader, UserAvatar } from "../components/Common";

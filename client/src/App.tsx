@@ -1,6 +1,7 @@
+import { Box } from "./components/Box";
 import { lazy } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
-import { Box, CircularProgress } from "@mui/material";
+import { CircularProgress } from "@mui/material";
 import Layout from "./components/Layout";
 import Login from "./pages/Login";
 import { useAuth } from "./state/Auth";

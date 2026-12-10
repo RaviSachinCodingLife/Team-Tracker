@@ -1,6 +1,7 @@
+import { Box } from "../components/Box";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, TextField, Typography } from "@mui/material";
+import { Alert, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, TextField, Typography } from "@mui/material";
 import AddIcon from "@mui/icons-material/AddRounded";
 import { Card, Empty, ErrorBar, Loading, PageHeader, UserAvatar } from "../components/Common";
 import { post } from "../lib/api";

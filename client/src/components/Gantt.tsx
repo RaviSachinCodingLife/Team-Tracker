@@ -1,5 +1,6 @@
+import { Box } from "./Box";
 import { useMemo } from "react";
-import { Box, Typography } from "@mui/material";
+import { Typography } from "@mui/material";
 import { HEALTH, addDays, dayNum, fmtShort } from "../lib/util";
 import type { Health, Task } from "../lib/types";
 import { UserAvatar } from "./Common";

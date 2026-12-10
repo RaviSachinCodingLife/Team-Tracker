@@ -1,4 +1,5 @@
-import { Box, Chip, Typography } from "@mui/material";
+import { Box } from "../components/Box";
+import { Chip, Typography } from "@mui/material";
 import { Card, PageHeader } from "../components/Common";
 import { useData } from "../state/Data";
 

@@ -1,6 +1,7 @@
+import { Box } from "../components/Box";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Badge, Box, Button, IconButton, InputAdornment, TextField, Typography } from "@mui/material";
+import { Badge, Button, IconButton, InputAdornment, TextField, Typography } from "@mui/material";
 import SendIcon from "@mui/icons-material/SendRounded";
 import BackIcon from "@mui/icons-material/ArrowBackRounded";
 import SearchIcon from "@mui/icons-material/SearchRounded";
@@ -22,9 +23,12 @@ export default function Chat() {
   const [msgs, setMsgs] = useState<Msg[]>([]), [text, setText] = useState(""), [err, setErr] = useState(""), [search, setSearch] = useState(""), [sending, setSending] = useState(false);
   const end = useRef<HTMLDivElement | null>(null);
 
+  const current = useRef(sel);
+  current.current = sel; // lets a slow reply for a previous chat be ignored
+
   const loadThread = useCallback(async () => {
     if (!sel) return;
-    try { setMsgs(await get<Msg[]>(`/chat/${sel}`)); setErr(""); invalidate(); } catch (e) { setErr((e as Error).message); }
+    try { const r = await get<Msg[]>(`/chat/${sel}`); if (current.current !== sel) return; setMsgs(r); setErr(""); invalidate(); } catch (e) { if (current.current === sel) setErr((e as Error).message); }
   }, [sel]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setMsgs([]); setText(""); loadThread(); }, [loadThread]);
   useEffect(() => on("message", (m: Msg) => {
@@ -37,7 +41,7 @@ export default function Chat() {
   const send = async () => {
     const t = text.trim(); if (!t || !sel || sending) return;
     setSending(true);
-    try { const m = await post<Msg>(`/chat/${sel}`, { text: t }); setText(""); setMsgs((p) => (p.some((x) => x._id === m._id) ? p : [...p, m])); } catch (e) { setErr((e as Error).message); } finally { setSending(false); }
+    try { const m = await post<Msg>(`/chat/${sel}`, { text: t }); if (current.current !== m.to) return; setText(""); setMsgs((p) => (p.some((x) => x._id === m._id) ? p : [...p, m])); } catch (e) { setErr((e as Error).message); } finally { setSending(false); }
   };
 
   return (

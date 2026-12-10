@@ -1,6 +1,7 @@
+import { Box } from "../components/Box";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Box, Button, Chip, FormControlLabel, InputAdornment, Switch, TextField, Typography } from "@mui/material";
+import { Button, Chip, FormControlLabel, InputAdornment, Switch, TextField, Typography } from "@mui/material";
 import AddIcon from "@mui/icons-material/AddRounded";
 import SearchIcon from "@mui/icons-material/SearchRounded";
 import { Card, Empty, PageHeader, UserAvatar } from "../components/Common";

@@ -12,7 +12,5 @@ export default defineConfig({
       "/socket.io": { target: "http://localhost:5000", ws: true, changeOrigin: true },
     },
   },
-   build: {
-    minify: true,
-  },
+  build: { target: "es2020", chunkSizeWarningLimit: 1200 },
 });
