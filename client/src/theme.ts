@@ -1,10 +1,19 @@
 import { createTheme } from "@mui/material";
 export const theme = createTheme({
-  palette: { mode: "dark", primary: { main: "#9b6bff" }, secondary: { main: "#c6ff3d" }, error: { main: "#ff5fa2" }, background: { default: "#0a0a12", paper: "#14112a" }, text: { primary: "#f4f3ff", secondary: "#a09cc0" } },
-  typography: { fontFamily: "'Bricolage Grotesque', system-ui, sans-serif" },
-  shape: { borderRadius: 16 },
+  palette: {
+    primary: { main: "#4f46e5" }, secondary: { main: "#06b6d4" }, success: { main: "#10b981" }, warning: { main: "#f59e0b" }, error: { main: "#ef4444" },
+    background: { default: "#f4f6fb", paper: "#ffffff" }, text: { primary: "#111827", secondary: "#64748b" },
+  },
+  typography: { fontFamily: "'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif", h4: { fontWeight: 800 }, h5: { fontWeight: 800 }, h6: { fontWeight: 700 } },
+  shape: { borderRadius: 4 }, // sx borderRadius numbers multiply this: 2 = 8px, 3 = 12px, 4 = 16px
   components: {
-    MuiDialog: { styleOverrides: { paper: { background: "rgba(20,17,42,.82)", backdropFilter: "blur(26px)", border: "1px solid rgba(255,255,255,.14)", borderRadius: 28, backgroundImage: "none" } } },
-    MuiButton: { styleOverrides: { root: { textTransform: "none", fontWeight: 700, borderRadius: 999 } } },
+    MuiButton: { defaultProps: { disableElevation: true }, styleOverrides: { root: { textTransform: "none", fontWeight: 700, borderRadius: 10 } } },
+    MuiPaper: { styleOverrides: { root: { backgroundImage: "none" } } },
+    MuiDialog: { styleOverrides: { paper: { borderRadius: 20 } } },
+    MuiOutlinedInput: { styleOverrides: { root: { borderRadius: 10 } } },
+    MuiAlert: { styleOverrides: { root: { borderRadius: 12 } } },
+    MuiChip: { styleOverrides: { root: { fontWeight: 600 } } },
+    MuiTextField: { defaultProps: { size: "small" } },
+    MuiTab: { styleOverrides: { root: { textTransform: "none", fontWeight: 700 } } },
   },
 });

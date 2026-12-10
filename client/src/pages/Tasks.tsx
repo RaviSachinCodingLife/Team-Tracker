@@ -1,0 +1,80 @@
+import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Box, Button, Chip, InputAdornment, MenuItem, TextField, Typography } from "@mui/material";
+import AddIcon from "@mui/icons-material/AddRounded";
+import SearchIcon from "@mui/icons-material/SearchRounded";
+import { Empty, ErrorBar, HealthChip, Loading, PageHeader, PriorityChip, UserAvatar } from "../components/Common";
+import { ProgressBar } from "../components/TaskBits";
+import TaskDrawer from "../components/TaskDrawer";
+import TaskForm from "../components/TaskForm";
+import { STATUS, STATUS_ORDER, fmtShort } from "../lib/util";
+import type { Task } from "../lib/types";
+import { useAuth } from "../state/Auth";
+import { useApi, useData } from "../state/Data";
+
+const FILTERS = [["all", "All"], ["review", "Needs review"], ["overdue", "Overdue"], ["risk", "At risk / delayed"]] as const;
+
+export default function Tasks() {
+  const { user } = useAuth();
+  const { userById, employees } = useData();
+  const mgr = user?.role === "manager";
+  const [sp, setSp] = useSearchParams();
+  const q = useApi<Task[]>("/tasks");
+  const [search, setSearch] = useState(""), [who, setWho] = useState("all");
+  const [formOpen, setFormOpen] = useState(sp.get("new") === "1");
+  const filter = sp.get("filter") || "all", openId = sp.get("task");
+
+  const setParams = (u: Record<string, string | undefined>) => { const n = new URLSearchParams(sp); for (const [k, v] of Object.entries(u)) { if (v) n.set(k, v); else n.delete(k); } setSp(n, { replace: true }); };
+  const setParam = (k: string, v?: string) => setParams({ [k]: v });
+  const tasks = useMemo(() => (q.data ?? []).filter((t) => {
+    if (who !== "all" && t.assignee !== who) return false;
+    if (filter === "review" && t.status !== "in_review") return false;
+    if (filter === "overdue" && !t.overdue) return false;
+    if (filter === "risk" && !["at_risk", "delayed"].includes(t.health)) return false;
+    const s = search.trim().toLowerCase();
+    return !s || t.title.toLowerCase().includes(s) || (userById(t.assignee)?.name ?? "").toLowerCase().includes(s);
+  }), [q.data, who, filter, search, userById]);
+
+  return (
+    <>
+      <PageHeader title={mgr ? "Tasks" : "My tasks"} subtitle={mgr ? "Assign work, follow progress and review what the team shares." : "Start your tasks, update progress and share finished work for review."}
+        actions={mgr ? <Button variant="contained" startIcon={<AddIcon />} onClick={() => setFormOpen(true)}>New task</Button> : undefined} />
+      <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap", mb: 2, alignItems: "center" }}>
+        <TextField placeholder="Search tasks" value={search} onChange={(e) => setSearch(e.target.value)} sx={{ minWidth: 220, bgcolor: "#fff", borderRadius: 2 }} InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> }} />
+        {mgr && <TextField select value={who} onChange={(e) => setWho(e.target.value)} sx={{ minWidth: 190, bgcolor: "#fff", borderRadius: 2 }} SelectProps={{ displayEmpty: true }}><MenuItem value="all">Everyone</MenuItem>{employees.map((u) => <MenuItem key={u._id} value={u._id}>{u.name}</MenuItem>)}</TextField>}
+        <Box sx={{ display: "flex", gap: 0.8, flexWrap: "wrap" }}>{FILTERS.map(([k, l]) => <Chip key={k} label={l} clickable color={filter === k ? "primary" : "default"} variant={filter === k ? "filled" : "outlined"} onClick={() => setParam("filter", k === "all" ? undefined : k)} />)}</Box>
+      </Box>
+      <ErrorBar error={q.error} onRetry={q.reload} />
+      <Loading show={q.loading && !q.data} />
+      {q.data && q.data.length === 0 && <Empty title={mgr ? "No tasks yet" : "No tasks assigned to you yet"} text={mgr ? "Create the first task and assign it to a team member." : "Your manager will assign work here."} action={mgr ? <Button variant="contained" onClick={() => setFormOpen(true)}>Assign a task</Button> : undefined} />}
+      {q.data && q.data.length > 0 && (
+        <div className="kanban">
+          {STATUS_ORDER.map((s) => {
+            const col = tasks.filter((t) => t.status === s);
+            return (
+              <div key={s} className="kcol">
+                <h4><span style={{ width: 10, height: 10, borderRadius: 5, background: STATUS[s].color }} />{STATUS[s].label}<Chip size="small" label={col.length} sx={{ ml: "auto" }} /></h4>
+                {col.length === 0 && <Typography variant="caption" color="text.secondary" sx={{ px: 1 }}>Nothing here</Typography>}
+                {col.map((t) => (
+                  <div key={t._id} className="kcard" onClick={() => setParam("task", t._id)}>
+                    <Typography sx={{ fontWeight: 700, fontSize: 14, mb: 0.8 }}>{t.title}</Typography>
+                    <Box sx={{ display: "flex", gap: 0.7, flexWrap: "wrap", mb: 1.2 }}><HealthChip health={t.health} /><PriorityChip p={t.priority} /></Box>
+                    <ProgressBar task={t} />
+                    <Box sx={{ display: "flex", justifyContent: "space-between", mt: 1, alignItems: "center" }}>
+                      {mgr ? <Box sx={{ display: "flex", alignItems: "center", gap: 0.8, minWidth: 0 }}><UserAvatar user={userById(t.assignee)} size={22} /><Typography variant="caption" noWrap>{userById(t.assignee)?.name?.split(" ")[0]}</Typography></Box> : <Typography variant="caption">{t.progress}%</Typography>}
+                      <Typography variant="caption" color={t.overdue ? "error" : "text.secondary"} sx={{ fontWeight: t.overdue ? 700 : 400 }}>{fmtShort(t.startDate)} to {fmtShort(t.expectedEnd)}</Typography>
+                    </Box>
+                    <Typography variant="caption" color="text.secondary">{t.loggedHours}h of {t.hoursRequired}h logged</Typography>
+                  </div>
+                ))}
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {q.data && q.data.length > 0 && tasks.length === 0 && <Empty title="No tasks match these filters" />}
+      {openId && <TaskDrawer id={openId} onClose={() => setParam("task")} />}
+      {formOpen && <TaskForm open defaultAssignee={who !== "all" ? who : undefined} onClose={(saved) => { setFormOpen(false); setParams({ new: undefined, task: saved?._id }); }} />}
+    </>
+  );
+}

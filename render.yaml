@@ -1,0 +1,23 @@
+# Optional Render Blueprint for the backend. You can also create the service by hand (see README).
+services:
+  - type: web
+    name: takxila-connect-api
+    runtime: node
+    rootDir: server
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CLIENT_URL
+        sync: false
+      - key: MANAGER_EMAIL
+        sync: false
+      - key: MANAGER_PASSWORD
+        sync: false
+      - key: TIMEZONE
+        value: Asia/Kolkata
