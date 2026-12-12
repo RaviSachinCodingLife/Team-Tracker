@@ -109,8 +109,8 @@ test("daily work log rules, totals and task hours", async () => {
   const rules = await ok(api("GET", "/logs/rules", null, S.a)); assert.equal(rules.start, "08:10"); assert.equal(rules.end, "19:00");
   const e = (o) => ({ description: "Work", start: "09:00", end: "10:00", ...o });
   await fails(api("PUT", `/logs/${today}`, { entries: [] }, S.a), 400, /at least one/);
-  await fails(api("PUT", `/logs/${today}`, { entries: [e({ start: "08:00", end: "09:00" })] }, S.a), 400, /between 08:10 and 19:00/);
-  await fails(api("PUT", `/logs/${today}`, { entries: [e({ start: "18:00", end: "19:30" })] }, S.a), 400, /between/);
+  // Times outside the standard working hours are allowed (extra hours / flexible timings).
+  await ok(api("PUT", `/logs/${today}`, { entries: [e({ start: "08:00", end: "09:00" }), e({ start: "18:00", end: "21:30" })] }, S.a));
   await fails(api("PUT", `/logs/${today}`, { entries: [e({ start: "10:00", end: "09:00" })] }, S.a), 400, /after/);
   await fails(api("PUT", `/logs/${today}`, { entries: [e({ description: "" })] }, S.a), 400, /describe/);
   await fails(api("PUT", `/logs/${today}`, { entries: [e(), e({ start: "09:30", end: "10:30" })] }, S.a), 400, /overlap/);

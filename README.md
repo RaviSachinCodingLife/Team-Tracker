@@ -109,7 +109,7 @@ Sign in with the manager email and password you set. You will be asked to change
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `WORK_START` / `WORK_END` | `08:10` / `19:00` | Allowed time range inside a work log |
+| `WORK_START` / `WORK_END` | `08:10` / `19:00` | Standard working hours shown as a guide; work log times are not restricted to this range |
 | `WORK_DAYS` | `1,2,3,4,5` | Working days (0 = Sunday ... 6 = Saturday). Use `1,2,3,4,5,6` for Mon to Sat |
 | `TIMEZONE` | `Asia/Kolkata` | Used for "today", attendance and reminders |
 

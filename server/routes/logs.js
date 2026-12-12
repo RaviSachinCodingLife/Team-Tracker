@@ -40,7 +40,6 @@ router.put("/:date", h(async (req, res) => {
     if (!String(e.description || "").trim()) bad(`Entry ${n}: describe what you did`);
     if (s === null || en === null) bad(`Entry ${n}: start and end time are required`);
     if (en <= s) bad(`Entry ${n}: end time must be after the start time`);
-    if (s < U.WORK_START || en > U.WORK_END) bad(`Entry ${n}: times must be between ${fmt(U.WORK_START)} and ${fmt(U.WORK_END)}`);
     if (e.task && !myTasks.has(String(e.task))) bad(`Entry ${n}: that task is not assigned to you`);
     return { task: e.task || undefined, description: String(e.description).trim(), start: e.start, end: e.end, minutes: en - s };
   });

@@ -21,6 +21,9 @@ interface RowError {
   msg: string;
 }
 
+// Latest time of day an entry may end (23:59). Working hours are only a guide, not a limit.
+const DAY_END = 23 * 60 + 59;
+
 const NO_ERROR: RowError = { field: null, msg: "" };
 
 const toMin = (s: string): number | null => {
@@ -62,7 +65,6 @@ export default function DailyLogForm({ date, onSaved }: { date: string; onSaved?
   const start = rules?.start ?? "08:10";
   const end = rules?.end ?? "19:00";
   const startMin = toMin(start) ?? 8 * 60 + 10;
-  const endMin = toMin(end) ?? 19 * 60;
   const existing = logQ.data?.[0];
 
   useEffect(() => {
@@ -83,11 +85,10 @@ export default function DailyLogForm({ date, onSaved }: { date: string; onSaved?
       setNote(existing.note || "");
     } else {
       const s = toMin(rules.start) ?? startMin;
-      const e = toMin(rules.end) ?? endMin;
-      setRows([{ task: "", description: "", start: toHM(s), end: toHM(Math.min(s + 60, e)) }]);
+      setRows([{ task: "", description: "", start: toHM(s), end: toHM(Math.min(s + 60, DAY_END)) }]);
       setNote("");
     }
-  }, [logQ.data, existing, date, rules, startMin, endMin]);
+  }, [logQ.data, existing, date, rules, startMin]);
 
   const errors: RowError[] = useMemo(
     () =>
@@ -97,7 +98,6 @@ export default function DailyLogForm({ date, onSaved }: { date: string; onSaved?
         if (!r.description.trim()) return { field: "description", msg: "Describe what you did" };
         if (s === null || e === null) return { field: "time", msg: "Start and end time are required" };
         if (e <= s) return { field: "time", msg: "End must be after start" };
-        if (s < startMin || e > endMin) return { field: "time", msg: `Keep times between ${start} and ${end}` };
         for (let j = 0; j < rows.length; j++) {
           if (j === i) continue;
           const s2 = toMin(rows[j].start);
@@ -106,7 +106,7 @@ export default function DailyLogForm({ date, onSaved }: { date: string; onSaved?
         }
         return NO_ERROR;
       }),
-    [rows, start, end, startMin, endMin]
+    [rows]
   );
 
   const hasErrors = errors.some((x) => x.field !== null);
@@ -124,8 +124,8 @@ export default function DailyLogForm({ date, onSaved }: { date: string; onSaved?
     setRows((p) => {
       const last = p[p.length - 1];
       const lastEnd = last ? toMin(last.end) : null;
-      const s = Math.max(startMin, Math.min(lastEnd ?? startMin, endMin - 15));
-      return [...p, { task: "", description: "", start: toHM(s), end: toHM(Math.min(s + 60, endMin)) }];
+      const s = Math.min(lastEnd ?? startMin, DAY_END - 15);
+      return [...p, { task: "", description: "", start: toHM(s), end: toHM(Math.min(s + 60, DAY_END)) }];
     });
 
   const myTasks = [...(tasksQ.data ?? [])].sort(
@@ -158,8 +158,8 @@ export default function DailyLogForm({ date, onSaved }: { date: string; onSaved?
   return (
     <Box>
       <Alert severity="info" sx={{ mb: 2 }}>
-        Working hours are <b>{start} to {end}</b>. Add every task you worked on with the time spent. Your manager sees
-        this log.
+        Standard working hours are <b>{start} to {end}</b>, but you can log any time of day, including extra hours.
+        Add every task you worked on with the time spent. Your manager sees this log.
       </Alert>
 
       {rows.map((r, i) => {
@@ -200,7 +200,7 @@ export default function DailyLogForm({ date, onSaved }: { date: string; onSaved?
               value={r.start}
               onChange={(e) => set(i, "start", e.target.value)}
               InputLabelProps={{ shrink: true }}
-              inputProps={{ min: start, max: end, step: 300 }}
+              inputProps={{ step: 300 }}
               error={timeError}
             />
 
@@ -210,7 +210,7 @@ export default function DailyLogForm({ date, onSaved }: { date: string; onSaved?
               value={r.end}
               onChange={(e) => set(i, "end", e.target.value)}
               InputLabelProps={{ shrink: true }}
-              inputProps={{ min: start, max: end, step: 300 }}
+              inputProps={{ step: 300 }}
               error={timeError}
             />
 
