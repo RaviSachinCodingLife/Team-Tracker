@@ -80,9 +80,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
     sock.current = s;
     s.on("notification", (n: Notif) => {
       loadNotifs(); invalidate();
-      setSnack({ msg: n.title, severity: "info", link: n.link });
+      // No popup for a chat message when that very chat is already open on screen.
+      const viewing = n.type === "chat_message" && !!n.link && document.visibilityState === "visible" && window.location.pathname + window.location.search === n.link;
+      if (viewing) markRead([n._id]);
+      else setSnack({ msg: n.body ? `${n.title}: ${n.body}` : n.title, severity: "info", link: n.link });
       fire("notification", n);
     });
+    s.on("chat:group", (p) => { loadChat(); fire("chat:group", p); });
     s.on("message", (m) => { loadChat(); fire("message", m); });
     s.on("chat:read", (p) => fire("chat:read", p));
     s.on("presence", (ids: string[]) => setOnline(new Set(ids)));

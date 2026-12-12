@@ -67,11 +67,24 @@ const Notification = mongoose.model("Notification", new Schema({
 }, opts({ collection: "tc_notifications" })));
 Notification.schema.index({ user: 1, key: 1 });
 
+// A group chat (for example one per project). Members can all read and write; the creator or a manager can manage it.
+const ChatGroup = mongoose.model("ChatGroup", new Schema({
+  name: { type: String, required: true, trim: true, maxlength: 60 },
+  members: [ref("User")],
+  createdBy: ref("User", { required: true }),
+}, opts({ collection: "tc_chat_groups", timestamps: true })));
+ChatGroup.schema.index({ members: 1 });
+
+// Direct message: from + to. Group message: from + group (readBy lists the members who have seen it).
 const Message = mongoose.model("Message", new Schema({
-  from: ref("User", { required: true }), to: ref("User", { required: true }),
+  from: ref("User", { required: true }),
+  to: ref("User", { required: function () { return !this.group; } }),
+  group: ref("ChatGroup", { index: true }),
+  readBy: [ref("User")],
   text: { type: String, required: true, maxlength: 2000 },
   readAt: Date, at: { type: Date, default: Date.now },
 }, opts({ collection: "tc_messages" })));
 Message.schema.index({ from: 1, to: 1, at: -1 });
+Message.schema.index({ group: 1, at: -1 });
 
-module.exports = { User, Task, WorkLog, Attendance, Leave, Notification, Message };
+module.exports = { User, Task, WorkLog, Attendance, Leave, Notification, Message, ChatGroup };

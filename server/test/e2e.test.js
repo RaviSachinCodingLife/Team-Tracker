@@ -183,6 +183,44 @@ test("chat: send, unread, read", async () => {
   assert.equal((await ok(api("GET", `/chat/${S.bId}`, null, S.a))).length, 1);
 });
 
+test("chat: messages raise a notification popup (one per conversation)", async () => {
+  await ok(api("POST", `/chat/${S.bId}`, { text: "ping 1" }, S.a));
+  await ok(api("POST", `/chat/${S.bId}`, { text: "ping 2" }, S.a));
+  const n = await ok(api("GET", "/notifications", null, S.b));
+  const mine = n.items.filter((x) => x.type === "chat_message" && x.link === `/chat?user=${S.aId}`);
+  assert.equal(mine.length, 1); assert.equal(mine[0].read, false); assert.match(mine[0].title, /New message from/); assert.equal(mine[0].body, "ping 2");
+  await ok(api("GET", `/chat/${S.aId}`, null, S.b)); // opening the chat marks its notification read
+  const n2 = await ok(api("GET", "/notifications", null, S.b));
+  assert.equal(n2.items.find((x) => x.type === "chat_message" && x.link === `/chat?user=${S.aId}`).read, true);
+});
+
+test("chat: project group chats", async () => {
+  await fails(api("POST", "/chat/groups", { name: " ", members: [S.bId] }, S.a), 400, /name/);
+  await fails(api("POST", "/chat/groups", { name: "Solo", members: [] }, S.a), 400, /at least one/);
+  const g = await ok(api("POST", "/chat/groups", { name: "ChatNGrow team", members: [S.bId] }, S.a));
+  assert.equal(g.members.length, 2);
+  assert.ok((await ok(api("GET", "/notifications", null, S.b))).items.some((x) => x.type === "chat_group" && x.link === `/chat?group=${g._id}`));
+  await fails(api("POST", `/chat/groups/${g._id}/messages`, { text: "hi" }, S.m), 403); // not a member
+  await fails(api("POST", `/chat/groups/${g._id}/messages`, { text: " " }, S.a), 400);
+  await ok(api("POST", `/chat/groups/${g._id}/messages`, { text: "Hello team" }, S.a));
+  const before = await ok(api("GET", "/chat/conversations", null, S.b));
+  assert.equal(before.groups.length, 1); assert.equal(before.groups[0].unread, 1); assert.equal(before.groups[0].last.text, "Hello team"); assert.equal(before.totalUnread, 1);
+  assert.ok((await ok(api("GET", "/notifications", null, S.b))).items.some((x) => x.type === "chat_message" && x.link === `/chat?group=${g._id}` && !x.read));
+  assert.equal((await ok(api("GET", `/chat/groups/${g._id}/messages`, null, S.b))).length, 1);
+  const after = await ok(api("GET", "/chat/conversations", null, S.b));
+  assert.equal(after.groups[0].unread, 0); assert.equal(after.totalUnread, 0);
+  assert.equal((await ok(api("GET", "/chat/conversations", null, S.m))).groups.length, 0); // others do not see it
+  assert.ok(!(await ok(api("GET", "/chat/conversations", null, S.a))).conversations.some((c) => c.last && c.last.text === "Hello team")); // group messages stay out of direct chats
+  await fails(api("PUT", `/chat/groups/${g._id}`, { name: "Hacked" }, S.b), 403); // member, but not creator or manager
+  const renamed = await ok(api("PUT", `/chat/groups/${g._id}`, { name: "Renamed" }, S.m)); // a manager can manage any group
+  assert.equal(renamed.name, "Renamed");
+  await fails(api("POST", `/chat/groups/${g._id}/leave`, {}, S.a), 400, /creator/);
+  await ok(api("POST", `/chat/groups/${g._id}/leave`, {}, S.b));
+  await fails(api("GET", `/chat/groups/${g._id}/messages`, null, S.b), 403);
+  await ok(api("DELETE", `/chat/groups/${g._id}`, null, S.a));
+  assert.equal((await ok(api("GET", "/chat/conversations", null, S.a))).groups.length, 0);
+});
+
 test("reports: gantt, member report, team report, dashboards", async () => {
   const g = await ok(api("GET", "/reports/gantt", null, S.m)); assert.equal(g.tasks.length, 2); assert.ok(g.tasks.every((t) => "baseline" in t && "health" in t));
   assert.equal((await ok(api("GET", "/reports/gantt", null, S.a))).tasks.length, 1);

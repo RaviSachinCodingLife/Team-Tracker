@@ -176,6 +176,8 @@ export default function DailyLogForm({ date, onSaved }: { date: string; onSaved?
               label="Task (optional)"
               value={taskValue}
               onChange={(e) => set(i, "task", e.target.value)}
+              InputLabelProps={{ shrink: true }}
+              SelectProps={{ displayEmpty: true }}
               sx={fullOnMobileSx}
             >
               <MenuItem value="">General / other work</MenuItem>

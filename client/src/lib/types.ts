@@ -12,7 +12,8 @@ export interface Task {
 }
 export interface Leave { _id: string; user: string; type: string; from: string; to: string; days: number; reason: string; status: "pending" | "approved" | "rejected" | "cancelled"; decisionNote?: string; decidedAt?: string; createdAt?: string }
 export interface Notif { _id: string; type: string; title: string; body?: string; link?: string; read: boolean; at: string }
-export interface Msg { _id: string; from: string; to: string; text: string; at: string; readAt?: string | null }
+export interface Msg { _id: string; from: string; to?: string; group?: string; text: string; at: string; readAt?: string | null; readBy?: string[] }
+export interface ChatGroup { _id: string; name: string; members: string[]; createdBy: string; createdAt?: string }
 export interface LogEntry { task?: string; description: string; start: string; end: string; minutes?: number }
 export interface WorkLog { _id: string; user: string; date: string; entries: LogEntry[]; note?: string; totalMinutes: number; submittedAt: string }
 export interface Attention { id: string; kind: string; severity: "high" | "medium" | "low"; title: string; sub: string; link: string; user?: string }
