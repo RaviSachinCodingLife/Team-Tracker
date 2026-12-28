@@ -153,8 +153,14 @@ export default function MemberReport({ userId }: { userId: string }) {
             <Metric
               label="Days present"
               value={r.attendance.present}
-              sub={`${r.attendance.absent} absent · ${r.attendance.leave} on leave`}
+              sub={`${r.attendance.absent} absent · ${r.attendance.leave} on leave${r.attendance.wfh ? ` · ${r.attendance.wfh} WFH` : ""}`}
               color="#4f46e5"
+            />
+            <Metric
+              label="Goals"
+              value={r.goals && r.goals.total ? `${r.goals.achieved}/${r.goals.total}` : "-"}
+              sub={r.goals && r.goals.avgPercent !== null ? `${r.goals.avgPercent}% average progress` : "No goals set"}
+              color="#8b5cf6"
             />
             <Metric
               label="Work-log discipline"

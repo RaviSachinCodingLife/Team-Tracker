@@ -25,6 +25,16 @@ app.use("/api/leaves", require("./routes/leaves"));
 app.use("/api/chat", require("./routes/chat"));
 app.use("/api/notifications", require("./routes/notifications"));
 app.use("/api/reports", require("./routes/reports"));
+app.use("/api/projects", require("./routes/projects"));
+app.use("/api/files", require("./routes/files"));
+app.use("/api/timer", require("./routes/timer"));
+app.use("/api/requests", require("./routes/requests"));
+app.use("/api/settings", require("./routes/settings"));
+app.use("/api/announcements", require("./routes/announcements"));
+app.use("/api/goals", require("./routes/goals"));
+app.use("/api/hr", require("./routes/hr"));
+app.use("/api/export", require("./routes/export"));
+app.use("/api/admin", require("./routes/admin"));
 app.use("/api", (_req, res) => res.status(404).json({ error: "Not found" }));
 
 // Optional: serve the built website from the same server (npm run build in /client first).

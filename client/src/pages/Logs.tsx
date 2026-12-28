@@ -36,6 +36,7 @@ import {
   fmtAgo,
 } from "../lib/util";
 import type { Task, User, WorkLog } from "../lib/types";
+import ExportMenu from "../components/ExportMenu";
 import { useAuth } from "../state/Auth";
 import { useApi, useData } from "../state/Data";
 
@@ -91,7 +92,7 @@ const HEADERS = [
 
 export default function Logs() {
   const { user } = useAuth();
-  return user?.role === "manager" ? <ManagerLogs /> : <MyLog />;
+  return user?.role === "manager" || user?.role === "lead" ? <ManagerLogs /> : <MyLog />;
 }
 
 function MyLog() {
@@ -181,11 +182,15 @@ function MyLog() {
 }
 
 function ManagerLogs() {
-  const { today, employees, userById, toast } = useData();
+  const { today, employees, projects, userById, toast, isManager } = useData();
+  const { user: me } = useAuth();
   const [sp, setSp] = useSearchParams();
   const [exporting, setExporting] = useState(false);
+  // a team lead can only pick people from the projects she leads
+  const people = isManager ? employees : Array.from(new Set(projects.filter((p) => p.lead === me?._id).flatMap((p) => p.members))).map((id) => userById(id)).filter((u): u is User => !!u && u._id !== me?._id);
   const date = sp.get("date") || today;
   const who = sp.get("user") || "all";
+  const monthEnd = addDays(new Date(Date.UTC(+date.slice(0, 4), +date.slice(5, 7), 1)).toISOString().slice(0, 10), -1); // last day of the month
 
   const update = (next: { date?: string; user?: string }) => {
     const d = next.date ?? date;
@@ -252,13 +257,13 @@ function ManagerLogs() {
         title="Daily work logs"
         subtitle="What every team member did, and for how long."
         actions={
-          <Button
-            startIcon={<DownloadIcon />}
-            onClick={exportMonth}
-            disabled={exporting}
-          >
-            {exporting ? "Preparing..." : "Export month (CSV)"}
-          </Button>
+          isManager ? (
+            <ExportMenu path={`/export/logs?from=${date.slice(0, 7)}-01&to=${monthEnd}${userQuery}`} label="Export month" />
+          ) : (
+            <Button startIcon={<DownloadIcon />} onClick={exportMonth} disabled={exporting}>
+              {exporting ? "Preparing..." : "Export month (CSV)"}
+            </Button>
+          )
         }
       />
 
@@ -282,7 +287,7 @@ function ManagerLogs() {
           sx={memberFieldSx}
         >
           <MenuItem value="all">Everyone</MenuItem>
-          {employees.map((u) => (
+          {people.map((u) => (
             <MenuItem key={u._id} value={u._id}>
               {u.name}
             </MenuItem>

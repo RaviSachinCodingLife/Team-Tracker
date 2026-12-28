@@ -1,10 +1,11 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Alert, Button, Snackbar } from "@mui/material";
 import { io, Socket } from "socket.io-client";
 import { get, getToken, post, SOCKET_URL } from "../lib/api";
-import type { Notif, Rules, User } from "../lib/types";
+import type { Holiday, Msg, Notif, Project, Rules, User } from "../lib/types";
 import { useAuth } from "./Auth";
+import { Box, Typography, UserAvatar } from "../components/Common";
 
 // useFetch keeps the LAST GOOD data on screen while it refreshes. An error never wipes the lists.
 export function useFetch<T>(path: string | null, rev: number) {
@@ -26,6 +27,7 @@ export function useFetch<T>(path: string | null, rev: number) {
 interface DataCtx {
   rev: number; invalidate: () => void;
   users: User[]; employees: User[]; userById: (id?: string) => User | undefined;
+  projects: Project[]; holidays: Holiday[]; workDays: number[]; isManager: boolean; canManage: boolean;
   rules: Rules | null; today: string;
   notifs: Notif[]; unread: number; markRead: (ids?: string[]) => Promise<void>;
   chatUnread: number; online: Set<string>;
@@ -39,11 +41,16 @@ export function useApi<T>(path: string | null) { const { rev } = useData(); retu
 export function DataProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const here = useRef(location); here.current = location; // where the person is right now (to avoid popping up a chat they are already reading)
   const [rev, setRev] = useState(0);
   const invalidate = useCallback(() => setRev((r) => r + 1), []);
   const isMgr = user?.role === "manager";
   const usersQ = useFetch<User[]>(user ? (isMgr ? "/users?all=1" : "/users") : null, rev);
   const rulesQ = useFetch<Rules>(user ? "/logs/rules" : null, 0);
+  const projectsQ = useFetch<Project[]>(user ? "/projects" : null, rev);
+  const holidaysQ = useFetch<Holiday[]>(user ? "/settings/holidays" : null, rev);
+  const [chatPop, setChatPop] = useState<{ name: string; text: string; link: string; where?: string } | null>(null);
   const [notifs, setNotifs] = useState<Notif[]>([]);
   const [unread, setUnread] = useState(0);
   const [chatUnread, setChatUnread] = useState(0);
@@ -80,14 +87,17 @@ export function DataProvider({ children }: { children: ReactNode }) {
     sock.current = s;
     s.on("notification", (n: Notif) => {
       loadNotifs(); invalidate();
-      // No popup for a chat message when that very chat is already open on screen.
-      const viewing = n.type === "chat_message" && !!n.link && document.visibilityState === "visible" && window.location.pathname + window.location.search === n.link;
-      if (viewing) markRead([n._id]);
-      else setSnack({ msg: n.body ? `${n.title}: ${n.body}` : n.title, severity: "info", link: n.link });
+      setSnack({ msg: n.title, severity: "info", link: n.link });
       fire("notification", n);
     });
-    s.on("chat:group", (p) => { loadChat(); fire("chat:group", p); });
-    s.on("message", (m) => { loadChat(); fire("message", m); });
+    s.on("message", (m: Msg) => {
+      loadChat(); fire("message", m);
+      // chat popup: shows who wrote to you, unless you already have that conversation open
+      if (m.from === user._id) return;
+      const q = new URLSearchParams(here.current.search), open = here.current.pathname === "/chat" && document.visibilityState === "visible" && (m.group ? q.get("group") === m.group : q.get("user") === m.from);
+      if (open) return;
+      setChatPop({ name: m.fromName || "Someone", text: m.text, where: m.groupName, link: m.group ? `/chat?group=${m.group}` : `/chat?user=${m.from}` });
+    });
     s.on("chat:read", (p) => fire("chat:read", p));
     s.on("presence", (ids: string[]) => setOnline(new Set(ids)));
     s.io.on("reconnect", () => { invalidate(); loadNotifs(); loadChat(); });
@@ -101,10 +111,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
   useEffect(() => { if (user) loadChat(); }, [rev]); // eslint-disable-line react-hooks/exhaustive-deps
   const users = useMemo(() => usersQ.data ?? [], [usersQ.data]);
   const byId = useMemo(() => new Map(users.map((u) => [u._id, u])), [users]);
-  const employees = useMemo(() => users.filter((u) => u.role === "employee" && u.active), [users]);
+  const employees = useMemo(() => users.filter((u) => u.role !== "manager" && u.active), [users]); // team members and team leads
   const userById = useCallback((id?: string) => (id ? byId.get(id) : undefined), [byId]);
   const value: DataCtx = {
-    rev, invalidate, users, employees, userById,
+    rev, invalidate, users, employees, userById, projects: projectsQ.data ?? [], holidays: holidaysQ.data ?? [],
+    workDays: rulesQ.data?.workDays ?? [1, 2, 3, 4, 5, 6], isManager: user?.role === "manager", canManage: user?.role === "manager" || user?.role === "lead",
     rules: rulesQ.data, today: rulesQ.data?.today ?? new Date().toLocaleDateString("en-CA") /* local date, not UTC */,
     notifs, unread, markRead, chatUnread, online, on, toast,
   };
@@ -113,6 +124,20 @@ export function DataProvider({ children }: { children: ReactNode }) {
       {children}
       <Snackbar open={!!snack} autoHideDuration={5000} onClose={(_, r) => r !== "clickaway" && setSnack(null)} anchorOrigin={{ vertical: "bottom", horizontal: "right" }}>
         {snack ? <Alert severity={snack.severity} variant="filled" onClose={() => setSnack(null)} action={snack.link ? <Button color="inherit" size="small" onClick={() => { navigate(snack.link!); setSnack(null); }}>View</Button> : undefined} sx={{ boxShadow: 4 }}>{snack.msg}</Alert> : undefined}
+      </Snackbar>
+      <Snackbar open={!!chatPop} key={chatPop?.text} autoHideDuration={7000} onClose={(_, r) => r !== "clickaway" && setChatPop(null)} anchorOrigin={{ vertical: "top", horizontal: "right" }} sx={{ mt: 7 }}>
+        <div>
+          {chatPop && (
+            <Box role="button" tabIndex={0} className="chat-pop" onClick={() => { navigate(chatPop.link); setChatPop(null); }} onKeyDown={(e: React.KeyboardEvent) => { if (e.key === "Enter") { navigate(chatPop.link); setChatPop(null); } }}>
+              <UserAvatar user={{ name: chatPop.name }} size={40} />
+              <Box sx={{ minWidth: 0, flex: 1 }}>
+                <Typography sx={{ fontWeight: 800, fontSize: 14 }} noWrap>{chatPop.name}{chatPop.where ? ` in ${chatPop.where}` : " sent you a message"}</Typography>
+                <Typography variant="body2" color="text.secondary" noWrap>{chatPop.text}</Typography>
+              </Box>
+              <Button size="small" onClick={(e) => { e.stopPropagation(); setChatPop(null); }}>Close</Button>
+            </Box>
+          )}
+        </div>
       </Snackbar>
     </Ctx.Provider>
   );

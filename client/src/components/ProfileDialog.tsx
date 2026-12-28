@@ -7,6 +7,8 @@ import { resizeImage } from "../lib/util";
 import type { User } from "../lib/types";
 import { useAuth } from "../state/Auth";
 import { useData } from "../state/Data";
+import OwnerPanel from "./OwnerPanel";
+import TwoFactor from "./TwoFactor";
 
 /* Style constants typed as SxProps<Theme> to avoid TS2590 */
 const photoRowSx: SxProps<Theme> = { display: "flex", gap: 2, alignItems: "center", mb: 2 };
@@ -142,6 +144,17 @@ export default function ProfileDialog({ open, onClose }: { open: boolean; onClos
         </Box>
 
         <Divider sx={{ my: 3 }} />
+
+        <TwoFactor />
+
+        <Divider sx={{ my: 3 }} />
+
+        {user.isOwner && (
+          <>
+            <OwnerPanel />
+            <Divider sx={{ my: 3 }} />
+          </>
+        )}
 
         <Typography sx={{ fontWeight: 700, mb: 1.5 }}>Change password</Typography>
         {user.mustChangePassword && (

@@ -8,11 +8,11 @@ import { Box, Typography } from "../components/Common";
 import { useAuth } from "../state/Auth";
 
 const FEATURES = [
-  "Assign tasks with start date, hours and deadline",
-  "Daily work logs with time tracking",
+  "Projects, tasks, checklists and a work timer",
   "Gantt reports: baseline vs real progress",
-  "Attendance calendar and leave approvals",
-  "Team chat and instant notifications",
+  "Daily logs, attendance, leaves and WFH requests",
+  "Goals, announcements and private team chat",
+  "HRMS, payroll and one-click Excel / PDF reports",
 ];
 
 /* Style constants typed as SxProps<Theme> to avoid TS2590 */
@@ -40,7 +40,8 @@ const hintSx: SxProps<Theme> = { display: "block", mt: 2 };
 const formStyle = { width: "100%", maxWidth: 390 } as const;
 
 export default function Login() {
-  const { login } = useAuth();
+  const { login, needs2fa, verify2fa, cancel2fa } = useAuth();
+  const [code, setCode] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
@@ -53,7 +54,8 @@ export default function Login() {
     setErr("");
     setBusy(true);
     try {
-      await login(email.trim(), password);
+      if (needs2fa) await verify2fa(code.trim());
+      else await login(email.trim(), password);
     } catch (x) {
       setErr((x as Error).message);
     } finally {
@@ -75,6 +77,13 @@ export default function Login() {
             <br />
             <span style={{ color: "#67e8f9" }}>Better Together.</span>
           </Typography>
+          <div className="scene" aria-hidden="true">
+            <div className="stack">
+              <div className="fcard fc1"><b>Gantt: Dashboard charts</b>Baseline vs real progress<div className="fbar"><i style={{ width: "68%" }} /></div></div>
+              <div className="fcard fc2"><b>Daily work log</b>8h 00m logged today<div className="fbar"><i style={{ width: "100%" }} /></div></div>
+              <div className="fcard fc3"><b>Team chat</b>@Aarav the release is ready</div>
+            </div>
+          </div>
           <Box sx={featureListSx}>
             {FEATURES.map((f) => (
               <Box key={f} sx={featureRowSx}>
@@ -90,6 +99,28 @@ export default function Login() {
       </Box>
 
       <Box className="login-form">
+        {needs2fa ? (
+        <form onSubmit={submit} style={formStyle}>
+          <Typography variant="h5" sx={welcomeSx}>
+            Two-step verification
+          </Typography>
+          <Typography color="text.secondary" sx={introSx}>
+            Enter the 6-digit code from your authenticator app. Lost your phone? Use one of your backup codes.
+          </Typography>
+          {err && (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {err}
+            </Alert>
+          )}
+          <TextField fullWidth label="Code" value={code} onChange={(e) => setCode(e.target.value)} autoFocus autoComplete="one-time-code" inputProps={{ inputMode: "text", maxLength: 12 }} sx={{ mb: 3 }} />
+          <Button type="submit" fullWidth size="large" variant="contained" disabled={busy || code.trim().length < 6} sx={submitSx}>
+            {busy ? "Checking..." : "Verify and sign in"}
+          </Button>
+          <Button fullWidth sx={{ mt: 1 }} onClick={() => { cancel2fa(); setCode(""); setErr(""); }}>
+            Back
+          </Button>
+        </form>
+        ) : (
         <form onSubmit={submit} style={formStyle}>
           <Box sx={mobileLogoSx}>
             <Logo size={42} tagline />
@@ -165,6 +196,7 @@ export default function Login() {
             </Alert>
           )}
         </form>
+        )}
       </Box>
     </Box>
   );

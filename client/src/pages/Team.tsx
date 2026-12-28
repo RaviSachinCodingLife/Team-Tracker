@@ -7,6 +7,7 @@ import SearchIcon from "@mui/icons-material/SearchRounded";
 import { Card, Empty, PageHeader, Typography, UserAvatar } from "../components/Common";
 import MemberDialog from "../components/MemberDialog";
 import UserForm, { CredentialsDialog } from "../components/UserForm";
+import { ROLE_LABEL } from "../lib/util";
 import { useAuth } from "../state/Auth";
 import { useData } from "../state/Data";
 
@@ -45,7 +46,7 @@ export default function Team() {
               <Box sx={{ position: "relative" }}><UserAvatar user={u} size={58} />{online.has(u._id) && <Box sx={{ position: "absolute", right: 0, bottom: 0, width: 14, height: 14, borderRadius: 7, bgcolor: "#10b981", border: "2px solid #fff" }} />}</Box>
               <Box sx={{ minWidth: 0 }}>
                 <Typography sx={{ fontWeight: 800 }} noWrap>{u.name}</Typography>
-                <Typography variant="body2" color="text.secondary" noWrap>{u.jobTitle || (u.role === "manager" ? "Manager" : "Team member")}</Typography>
+                <Typography variant="body2" color="text.secondary" noWrap>{u.jobTitle || ROLE_LABEL[u.role]}</Typography>
                 <Typography variant="caption" color="text.secondary" noWrap sx={{ display: "block" }}>{[u.department, u.location].filter(Boolean).join(" · ")}</Typography>
               </Box>
             </Box>

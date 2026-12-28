@@ -1,14 +1,16 @@
-import { ChangeEvent, useEffect, useRef, useState } from "react";
+import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, TextField } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import { Box, Typography } from "./Common";
 import { post, put } from "../lib/api";
 import { workingDaysBetween } from "../lib/util";
 import type { Priority, Task } from "../lib/types";
+import { useAuth } from "../state/Auth";
 import { useData } from "../state/Data";
 
 interface Form {
   title: string;
+  project: string;
   details: string;
   assignee: string;
   priority: Priority;
@@ -27,8 +29,9 @@ const daysBoxSx: SxProps<Theme> = { display: "flex", alignItems: "center" };
 const actionsSx: SxProps<Theme> = { p: 2 };
 const capitalSx: SxProps<Theme> = { textTransform: "capitalize" };
 
-const buildForm = (today: string, initial?: Task, defaultAssignee?: string): Form => ({
+const buildForm = (today: string, initial?: Task, defaultAssignee?: string, defaultProject?: string): Form => ({
   title: initial?.title ?? "",
+  project: initial?.project ?? defaultProject ?? "",
   details: initial?.details ?? "",
   assignee: initial?.assignee ?? defaultAssignee ?? "",
   priority: (initial?.priority ?? "medium") as Priority,
@@ -42,15 +45,18 @@ export default function TaskForm({
   open,
   initial,
   defaultAssignee,
+  defaultProject,
   onClose,
 }: {
   open: boolean;
   initial?: Task;
   defaultAssignee?: string;
+  defaultProject?: string;
   onClose: (saved?: Task) => void;
 }) {
-  const { employees, today, invalidate, toast } = useData();
-  const [f, setF] = useState<Form>(() => buildForm(today, initial, defaultAssignee));
+  const { user } = useAuth();
+  const { employees, projects, holidays, workDays, userById, today, invalidate, toast } = useData();
+  const [f, setF] = useState<Form>(() => buildForm(today, initial, defaultAssignee, defaultProject));
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [touched, setTouched] = useState(false);
@@ -59,7 +65,7 @@ export default function TaskForm({
   // Each time the dialog opens, start from the task being edited (or a blank form).
   useEffect(() => {
     if (open && !wasOpen.current) {
-      setF(buildForm(today, initial, defaultAssignee));
+      setF(buildForm(today, initial, defaultAssignee, defaultProject));
       setErr("");
       setTouched(false);
     }
@@ -75,6 +81,7 @@ export default function TaskForm({
   const hours = Number(f.hoursRequired);
   const problems = {
     title: !f.title.trim(),
+    project: !f.project && !(initial && !initial.project),
     details: !f.details.trim(),
     assignee: !f.assignee,
     startDate: !f.startDate,
@@ -83,8 +90,19 @@ export default function TaskForm({
   };
   const invalid = Object.values(problems).some(Boolean);
   const show = (k: keyof typeof problems) => touched && problems[k];
+  const hol = useMemo(() => new Set(holidays.map((h) => h.date)), [holidays]);
   const days =
-    f.startDate && f.expectedEnd && f.expectedEnd >= f.startDate ? workingDaysBetween(f.startDate, f.expectedEnd) : 0;
+    f.startDate && f.expectedEnd && f.expectedEnd >= f.startDate ? workingDaysBetween(f.startDate, f.expectedEnd, workDays, hol) : 0;
+
+  // Projects the person may assign work in (a team lead: only the projects they lead). The assignee list follows the project's members.
+  const isLead = user?.role === "lead";
+  const projectOptions = projects.filter((p) => p.active && (!isLead || p.lead === user?._id));
+  const proj = projects.find((p) => p._id === f.project);
+  const candidates = (proj && proj.members.length ? proj.members.map((m) => userById(m)).filter((u): u is NonNullable<typeof u> => !!u && u.active && u.role !== "manager") : employees).filter((u) => !isLead || u._id !== user?._id);
+  const chooseProject = (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const id = e.target.value, p = projects.find((x) => x._id === id);
+    setF((prev) => ({ ...prev, project: id, assignee: p && p.members.length && !p.members.includes(prev.assignee) ? "" : prev.assignee }));
+  };
 
   const close = () => {
     if (!busy) onClose();
@@ -109,9 +127,9 @@ export default function TaskForm({
     }
   };
 
-  const assigneeMissing = !!initial && !employees.some((u) => u._id === initial.assignee);
+  const assigneeMissing = !!initial && !candidates.some((u) => u._id === initial.assignee);
   // Avoid MUI's "out-of-range value" warning when the chosen assignee is not in the list.
-  const assigneeValue = f.assignee && (employees.some((u) => u._id === f.assignee) || f.assignee === initial?.assignee) ? f.assignee : "";
+  const assigneeValue = f.assignee && (candidates.some((u) => u._id === f.assignee) || f.assignee === initial?.assignee) ? f.assignee : "";
 
   return (
     <Dialog open={open} onClose={close} fullWidth maxWidth="sm">
@@ -127,6 +145,25 @@ export default function TaskForm({
             autoFocus
             inputProps={{ maxLength: 200 }}
           />
+          <TextField
+            select
+            label="Project *"
+            value={projectOptions.some((p) => p._id === f.project) || (initial && f.project === initial.project) ? f.project : ""}
+            onChange={chooseProject}
+            error={show("project")}
+            helperText={show("project") ? "Choose a project" : proj && !proj.members.length ? "This project has no members yet. The person you choose will be added to it." : "Only members of the project can be assigned. Manage members under Projects."}
+            SelectProps={{ displayEmpty: true }}
+            InputLabelProps={{ shrink: true }}
+          >
+            <MenuItem value="" disabled>Select a project</MenuItem>
+            {projectOptions.map((p) => (
+              <MenuItem key={p._id} value={p._id}>
+                <span className="dot" style={{ background: p.color, marginRight: 8 }} />
+                {p.name}
+              </MenuItem>
+            ))}
+            {initial && initial.project && !projectOptions.some((p) => p._id === initial.project) && <MenuItem value={initial.project}>(current project)</MenuItem>}
+          </TextField>
           <TextField
             label="Details *"
             value={f.details}
@@ -146,7 +183,7 @@ export default function TaskForm({
               error={show("assignee")}
               helperText={show("assignee") ? "Choose a team member" : ""}
             >
-              {employees.map((u) => (
+              {candidates.map((u) => (
                 <MenuItem key={u._id} value={u._id}>
                   {u.name}
                   {u.jobTitle ? ` · ${u.jobTitle}` : ""}

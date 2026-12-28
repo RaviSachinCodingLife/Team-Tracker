@@ -4,6 +4,8 @@ import { Button, Chip, InputAdornment, MenuItem, TextField } from "@mui/material
 import type { SxProps, Theme } from "@mui/material/styles";
 import AddIcon from "@mui/icons-material/AddRounded";
 import SearchIcon from "@mui/icons-material/SearchRounded";
+import ChecklistIcon from "@mui/icons-material/ChecklistRounded";
+import AttachIcon from "@mui/icons-material/AttachFileRounded";
 import {
   Box,
   Empty,
@@ -40,16 +42,21 @@ const emptyColSx: SxProps<Theme> = { px: 1 };
 const cardTitleSx: SxProps<Theme> = { fontWeight: 700, fontSize: 14, mb: 0.8 };
 const cardChipsSx: SxProps<Theme> = { display: "flex", gap: 0.7, flexWrap: "wrap", mb: 1.2 };
 const cardFootSx: SxProps<Theme> = { display: "flex", justifyContent: "space-between", mt: 1, alignItems: "center" };
+const projTagSx: SxProps<Theme> = { display: "block", color: "text.secondary", fontWeight: 700, mb: 0.4 };
+const metaRowSx: SxProps<Theme> = { display: "flex", alignItems: "center", gap: 1.2, flexWrap: "wrap" };
+const metaItemSx: SxProps<Theme> = { display: "inline-flex", alignItems: "center", gap: 0.3 };
 const assigneeSx: SxProps<Theme> = { display: "flex", alignItems: "center", gap: 0.8, minWidth: 0 };
 
 export default function Tasks() {
   const { user } = useAuth();
-  const { userById, employees } = useData();
-  const mgr = user?.role === "manager";
+  const { userById, employees, projects, canManage } = useData();
+  const mgr = canManage; // managers and team leads assign and review
+  const lead = user?.role === "lead";
   const [sp, setSp] = useSearchParams();
   const q = useApi<Task[]>("/tasks");
   const [search, setSearch] = useState("");
   const [who, setWho] = useState("all");
+  const project = sp.get("project") || "all";
   const [formOpen, setFormOpen] = useState(sp.get("new") === "1");
   const filter = sp.get("filter") || "all";
   const openId = sp.get("task");
@@ -68,12 +75,13 @@ export default function Tasks() {
     const s = search.trim().toLowerCase();
     return (q.data ?? []).filter((t) => {
       if (who !== "all" && t.assignee !== who) return false;
+      if (project !== "all" && t.project !== project) return false;
       if (filter === "review" && t.status !== "in_review") return false;
       if (filter === "overdue" && !t.overdue) return false;
       if (filter === "risk" && !["at_risk", "delayed"].includes(t.health)) return false;
       return !s || t.title.toLowerCase().includes(s) || (userById(t.assignee)?.name ?? "").toLowerCase().includes(s);
     });
-  }, [q.data, who, filter, search, userById]);
+  }, [q.data, who, project, filter, search, userById]);
 
   const onCardKey = (id: string) => (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key === "Enter" || e.key === " ") {
@@ -85,10 +93,10 @@ export default function Tasks() {
   return (
     <>
       <PageHeader
-        title={mgr ? "Tasks" : "My tasks"}
+        title={lead ? "Team tasks" : mgr ? "Tasks" : "My tasks"}
         subtitle={
           mgr
-            ? "Assign work, follow progress and review what the team shares."
+            ? lead ? "Assign work in your projects, follow progress and review what your team shares." : "Assign work, follow progress and review what the team shares."
             : "Start your tasks, update progress and share finished work for review."
         }
         actions={
@@ -114,6 +122,17 @@ export default function Tasks() {
             ),
           }}
         />
+        {projects.length > 0 && (
+          <TextField select value={project} onChange={(e) => setParam("project", e.target.value === "all" ? undefined : e.target.value)} sx={whoSx} SelectProps={{ displayEmpty: true }} aria-label="Filter by project">
+            <MenuItem value="all">All projects</MenuItem>
+            {projects.map((p) => (
+              <MenuItem key={p._id} value={p._id}>
+                <span className="dot" style={{ background: p.color, marginRight: 8 }} />
+                {p.name}
+              </MenuItem>
+            ))}
+          </TextField>
+        )}
         {mgr && (
           <TextField
             select
@@ -180,6 +199,8 @@ export default function Tasks() {
                 )}
                 {col.map((t) => {
                   const assignee = userById(t.assignee);
+                  const pr = projects.find((x) => x._id === t.project);
+                  const doneSub = t.subtasks.filter((x) => x.done).length;
                   const dateSx: SxProps<Theme> = { fontWeight: t.overdue ? 700 : 400 };
                   return (
                     <div
@@ -190,6 +211,12 @@ export default function Tasks() {
                       onClick={() => setParam("task", t._id)}
                       onKeyDown={onCardKey(t._id)}
                     >
+                      {pr && (
+                        <Typography variant="caption" sx={projTagSx} noWrap>
+                          <span className="dot" style={{ background: pr.color, marginRight: 6 }} />
+                          {pr.name}
+                        </Typography>
+                      )}
                       <Typography sx={cardTitleSx}>{t.title}</Typography>
                       <Box sx={cardChipsSx}>
                         <HealthChip health={t.health} />
@@ -211,9 +238,21 @@ export default function Tasks() {
                           {fmtShort(t.startDate)} to {fmtShort(t.expectedEnd)}
                         </Typography>
                       </Box>
-                      <Typography variant="caption" color="text.secondary">
-                        {t.loggedHours}h of {t.hoursRequired}h logged
-                      </Typography>
+                      <Box sx={metaRowSx}>
+                        <Typography variant="caption" color="text.secondary">
+                          {t.loggedHours}h of {t.hoursRequired}h logged
+                        </Typography>
+                        {t.subtasks.length > 0 && (
+                          <Typography variant="caption" color="text.secondary" sx={metaItemSx}>
+                            <ChecklistIcon sx={{ fontSize: 14 }} /> {doneSub}/{t.subtasks.length}
+                          </Typography>
+                        )}
+                        {t.attachments.length > 0 && (
+                          <Typography variant="caption" color="text.secondary" sx={metaItemSx}>
+                            <AttachIcon sx={{ fontSize: 14 }} /> {t.attachments.length}
+                          </Typography>
+                        )}
+                      </Box>
                     </div>
                   );
                 })}
@@ -230,6 +269,7 @@ export default function Tasks() {
         <TaskForm
           open
           defaultAssignee={who !== "all" ? who : undefined}
+          defaultProject={project !== "all" ? project : undefined}
           onClose={(saved) => {
             setFormOpen(false);
             setParams({ new: undefined, task: saved?._id });

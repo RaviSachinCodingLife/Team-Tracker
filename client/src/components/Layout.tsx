@@ -1,4 +1,4 @@
-import { ReactNode, Suspense, useState } from "react";
+import { ReactNode, Suspense, useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   Alert,
@@ -11,7 +11,6 @@ import {
   Divider,
   Drawer,
   IconButton,
-  LinearProgress,
   Menu,
   MenuItem,
   Popover,
@@ -25,20 +24,28 @@ import LogIcon from "@mui/icons-material/EditCalendarRounded";
 import CalendarIcon from "@mui/icons-material/CalendarMonthRounded";
 import LeaveIcon from "@mui/icons-material/BeachAccessRounded";
 import ChatIcon from "@mui/icons-material/ForumRounded";
-import RoadmapIcon from "@mui/icons-material/AutoAwesomeRounded";
+import ProjectsIcon from "@mui/icons-material/FolderSpecialRounded";
+import AnnounceIcon from "@mui/icons-material/CampaignRounded";
+import RequestIcon from "@mui/icons-material/HomeWorkRounded";
+import HrIcon from "@mui/icons-material/BadgeRounded";
+import PayIcon from "@mui/icons-material/PaymentsRounded";
+import StopIcon from "@mui/icons-material/StopCircleRounded";
+import OvertimeIcon from "@mui/icons-material/MoreTimeRounded";
 import MenuIcon from "@mui/icons-material/MenuRounded";
 import BellIcon from "@mui/icons-material/NotificationsRounded";
 import LogoutIcon from "@mui/icons-material/LogoutRounded";
 import PersonIcon from "@mui/icons-material/PersonRounded";
 import Logo from "./Logo";
-import { Box, Typography, UserAvatar } from "./Common";
+import { Box, PageLoader, Typography, UserAvatar } from "./Common";
 import ErrorBoundary from "./ErrorBoundary";
 import DailyLogForm from "./DailyLogForm";
 import LeavePopup from "./LeavePopup";
 import ProfileDialog from "./ProfileDialog";
-import { fmtAgo } from "../lib/util";
+import { post } from "../lib/api";
+import { fmtAgo, ROLE_LABEL } from "../lib/util";
+import type { TimerState } from "../lib/types";
 import { useAuth } from "../state/Auth";
-import { useData } from "../state/Data";
+import { useApi, useData } from "../state/Data";
 
 interface NavItem {
   to: string;
@@ -154,6 +161,40 @@ function Bell() {
   );
 }
 
+// Running timer (team members): shows the task being timed; stopping writes the time into today's work log.
+function TimerBar() {
+  const { invalidate, toast } = useData();
+  const q = useApi<TimerState>("/timer");
+  const t = q.data?.timer ?? null;
+  const [now, setNow] = useState(Date.now());
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!t) return;
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [t?.startedAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!t) return null;
+  const secs = Math.max(0, Math.floor((now - new Date(t.startedAt).getTime()) / 1000));
+  const clock = `${String(Math.floor(secs / 3600)).padStart(2, "0")}:${String(Math.floor((secs % 3600) / 60)).padStart(2, "0")}:${String(secs % 60).padStart(2, "0")}`;
+  const stop = async () => {
+    setBusy(true);
+    try {
+      const r = await post<{ minutes: number; note?: string }>("/timer/stop");
+      toast(r.minutes > 0 ? `Timer stopped. ${r.minutes} min added to today's work log.` : r.note || "Timer stopped.", r.minutes > 0 ? "success" : "info");
+      invalidate();
+    } catch (e) { toast((e as Error).message, "error"); } finally { setBusy(false); }
+  };
+  return (
+    <Box className="timerbar" role="status" aria-label="Timer running">
+      <span className="rec" />
+      <Typography noWrap sx={{ maxWidth: { xs: 90, md: 220 }, fontWeight: 700, fontSize: 13 }}>{t.task.title}</Typography>
+      <Typography sx={{ fontVariantNumeric: "tabular-nums", fontWeight: 800, fontSize: 13 }}>{clock}</Typography>
+      <Button size="small" color="error" variant="contained" disabled={busy} onClick={stop} startIcon={<StopIcon />} sx={{ py: 0, minWidth: 0 }}>Stop</Button>
+    </Box>
+  );
+}
+
 export default function Layout() {
   const { user, logout, logoutPrompt, cancelLogout } = useAuth();
   const { chatUnread, today } = useData();
@@ -164,30 +205,22 @@ export default function Layout() {
 
   if (!user) return null;
 
-  const mgr = user.role === "manager";
-  const items: NavItem[] = mgr
-    ? [
-        { to: "/", label: "Dashboard", icon: <DashboardIcon />, end: true },
-        { to: "/tasks", label: "Tasks", icon: <TasksIcon /> },
-        { to: "/team", label: "Team", icon: <TeamIcon /> },
-        { to: "/reports", label: "Reports & Gantt", icon: <ReportsIcon /> },
-        { to: "/logs", label: "Daily logs", icon: <LogIcon /> },
-        { to: "/attendance", label: "Attendance", icon: <CalendarIcon /> },
-        { to: "/leaves", label: "Leaves", icon: <LeaveIcon /> },
-        { to: "/chat", label: "Chat", icon: <ChatIcon />, badge: chatUnread },
-        { to: "/roadmap", label: "Features & roadmap", icon: <RoadmapIcon /> },
-      ]
-    : [
-        { to: "/", label: "My dashboard", icon: <DashboardIcon />, end: true },
-        { to: "/tasks", label: "My tasks", icon: <TasksIcon /> },
-        { to: "/logs", label: "Daily log", icon: <LogIcon /> },
-        { to: "/attendance", label: "My attendance", icon: <CalendarIcon /> },
-        { to: "/leaves", label: "My leaves", icon: <LeaveIcon /> },
-        { to: "/reports", label: "My report", icon: <ReportsIcon /> },
-        { to: "/team", label: "Team directory", icon: <TeamIcon /> },
-        { to: "/chat", label: "Chat", icon: <ChatIcon />, badge: chatUnread },
-        { to: "/roadmap", label: "Features & roadmap", icon: <RoadmapIcon /> },
-      ];
+  const mgr = user.role === "manager", lead = user.role === "lead", staff = !mgr;
+  const items: NavItem[] = [
+    { to: "/", label: mgr || lead ? "Dashboard" : "My dashboard", icon: <DashboardIcon />, end: true },
+    { to: "/tasks", label: mgr ? "Tasks" : lead ? "Team tasks" : "My tasks", icon: <TasksIcon /> },
+    { to: "/projects", label: "Projects", icon: <ProjectsIcon /> },
+    ...(mgr || lead ? [{ to: "/team", label: "Team", icon: <TeamIcon /> }] : [{ to: "/team", label: "Team directory", icon: <TeamIcon /> }]),
+    { to: "/reports", label: mgr ? "Reports & goals" : lead ? "Reports & goals" : "My report & goals", icon: <ReportsIcon /> },
+    { to: "/logs", label: mgr || lead ? "Daily logs" : "Daily log", icon: <LogIcon /> },
+    { to: "/attendance", label: mgr || lead ? "Attendance" : "My attendance", icon: <CalendarIcon /> },
+    ...(mgr ? [{ to: "/overtime", label: "Overtime", icon: <OvertimeIcon /> }] : []),
+    { to: "/leaves", label: mgr ? "Leaves" : "My leaves", icon: <LeaveIcon /> },
+    { to: "/requests", label: mgr ? "WFH & requests" : "WFH & requests", icon: <RequestIcon /> },
+    { to: "/announcements", label: "Announcements", icon: <AnnounceIcon /> },
+    { to: "/chat", label: "Chat", icon: <ChatIcon />, badge: chatUnread },
+    ...(mgr ? [{ to: "/hrms", label: "HRMS & payroll", icon: <HrIcon /> }] : [{ to: "/payslips", label: "My payslips", icon: <PayIcon /> }]),
+  ];
 
   const side = (
     <Box className="sb">
@@ -236,6 +269,7 @@ export default function Layout() {
             <Logo size={30} />
           </Box>
           <Box sx={growSx} />
+          {staff && <TimerBar />}
           <Bell />
           <Box
             role="button"
@@ -251,7 +285,7 @@ export default function Layout() {
             <Box sx={userTextSx}>
               <Typography sx={userNameSx}>{user.name}</Typography>
               <Typography variant="caption" color="text.secondary" sx={userRoleSx}>
-                {user.role}
+                {ROLE_LABEL[user.role]}
               </Typography>
             </Box>
           </Box>
@@ -292,7 +326,7 @@ export default function Layout() {
             </Alert>
           )}
           <ErrorBoundary inline key={location.pathname}>
-            <Suspense fallback={<LinearProgress />}>
+            <Suspense fallback={<PageLoader />}>
               <Outlet />
             </Suspense>
           </ErrorBoundary>
@@ -305,7 +339,7 @@ export default function Layout() {
       <Dialog open={logoutPrompt} onClose={cancelLogout} fullWidth maxWidth="md">
         <DialogTitle sx={{ fontWeight: 800 }}>Before you log out: fill today's work log</DialogTitle>
         <DialogContent dividers>
-          <DailyLogForm date={today} onSaved={() => logout(false)} />
+          <DailyLogForm date={today} final onSaved={() => logout(false)} />
         </DialogContent>
         <DialogActions sx={dialogFooterSx}>
           <Button color="warning" onClick={() => logout(true)}>

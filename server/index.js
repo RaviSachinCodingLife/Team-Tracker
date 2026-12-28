@@ -5,8 +5,9 @@ const { Server } = require("socket.io");
 const { app, allowed } = require("./app");
 const { setIO, online, verifyToken, emitAll } = require("./core");
 const { User } = require("./models");
-const { seed } = require("./seed");
+const { seed, ensureDefaults } = require("./seed");
 const { checkMissingLogs } = require("./services");
+const { maybeSendWeekly } = require("./weekly");
 
 const PORT = process.env.PORT || 5000;
 const URI = process.env.MONGO_URI || "mongodb://127.0.0.1:27017/takxila_connect";
@@ -45,8 +46,9 @@ async function connect() {
     console.log("MongoDB connected");
     await Promise.all(Object.values(mongoose.models).map((m) => m.init().catch(() => {})));
     await seed();
+    await ensureDefaults();
     checkMissingLogs().catch(() => {});
-    setInterval(() => checkMissingLogs().catch((e) => console.error("log check failed:", e.message)), 5 * 60 * 1000);
+    setInterval(() => { checkMissingLogs().catch((e) => console.error("log check failed:", e.message)); maybeSendWeekly(); }, 5 * 60 * 1000);
   } catch (e) {
     console.error("MongoDB connection failed: " + e.message + " (retrying in 10s)");
     setTimeout(connect, 10000);

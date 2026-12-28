@@ -5,8 +5,9 @@ a{color:inherit}
 
 /* shell */
 .app{display:flex;min-height:100vh}
-.sb-wrap{width:262px;flex:none;position:sticky;top:0;height:100vh}
-.sb{display:flex;flex-direction:column;height:100%;min-height:100vh;background:linear-gradient(180deg,#0f1226 0%,#171a3d 60%,#1d1b4b 100%);color:#e0e7ff;width:100%}
+.sb-wrap{width:262px;flex:none;position:sticky;top:0;height:100vh;height:100dvh}
+.sb{display:flex;flex-direction:column;height:100vh;height:100dvh;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#4f46e5 transparent;background:linear-gradient(180deg,#0f1226 0%,#171a3d 60%,#1d1b4b 100%);color:#e0e7ff;width:100%}
+.sb::-webkit-scrollbar{width:6px}.sb::-webkit-scrollbar-thumb{background:#4f46e5;border-radius:6px}.sb::-webkit-scrollbar-track{background:transparent}
 .sb-link{display:flex;align-items:center;gap:14px;padding:11px 14px;border-radius:12px;color:#c7d2fe;text-decoration:none;font-weight:600;font-size:14.5px;transition:background .15s,color .15s}
 .sb-link:hover{background:rgba(255,255,255,.08);color:#fff}
 .sb-link.on{background:linear-gradient(135deg,#4f46e5,#0891b2);color:#fff;box-shadow:0 6px 18px rgba(79,70,229,.45)}
@@ -18,9 +19,9 @@ a{color:inherit}
 
 /* grids */
 .grid{display:grid;gap:16px}
-.g4{grid-template-columns:repeat(auto-fit,minmax(165px,1fr))}
-.g2{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
-.g3{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.g4{grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr))}
+.g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
 .hscroll{overflow-x:auto}
 
 /* kanban */
@@ -50,9 +51,9 @@ a{color:inherit}
 .g-grid{background-image:repeating-linear-gradient(to right,transparent 0,transparent calc(var(--dw) - 1px),#f1f3f9 calc(var(--dw) - 1px),#f1f3f9 var(--dw))}
 
 /* calendar */
-.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
 .cal-h{text-align:center;font-size:12px;font-weight:700;color:#64748b;padding:4px 0}
-.cal-c{min-height:92px;border:1px solid #e8ebf3;border-radius:12px;padding:6px 8px;background:#fff;cursor:pointer;transition:box-shadow .15s,transform .15s;display:flex;flex-direction:column;gap:3px;font-size:12px}
+.cal-c{min-width:0;overflow:hidden;min-height:92px;border:1px solid #e8ebf3;border-radius:12px;padding:6px 8px;background:#fff;cursor:pointer;transition:box-shadow .15s,transform .15s;display:flex;flex-direction:column;gap:3px;font-size:12px}
 .cal-c:hover{box-shadow:0 6px 16px rgba(16,24,40,.1);transform:translateY(-1px)}
 .cal-c.we{background:#f4f5fa;color:#94a3b8}.cal-c.td{border:2px solid #4f46e5}.cal-c.sel{box-shadow:0 0 0 3px rgba(79,70,229,.35)}.cal-c.out{visibility:hidden}
 .cal-n{font-weight:800;font-size:13px}
@@ -88,3 +89,67 @@ a{color:inherit}
   .MuiDialog-paper{box-shadow:none!important;max-height:none!important;overflow:visible!important}
   .no-print{display:none!important}.print-only{display:block}
 }
+
+/* ---------- loaders ---------- */
+.bl-ring{position:absolute;inset:0;border-radius:50%;border:3px solid #e0e7ff;border-top-color:#4f46e5;border-right-color:#06b6d4;animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.brand-loader svg{animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(.9)}}
+
+/* ---------- gentle 3D (CSS only: safe on Vercel and Render, switched off for touch / reduced motion) ---------- */
+.tilt{transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .18s ease-out;transform-style:preserve-3d;will-change:transform}
+@media (hover:none),(prefers-reduced-motion:reduce){.tilt{transform:none!important}}
+.chat-pop{display:flex;align-items:center;gap:12px;min-width:300px;max-width:380px;padding:12px 14px;background:#fff;border:1px solid #c7d2fe;border-left:5px solid #4f46e5;border-radius:14px;box-shadow:0 18px 40px rgba(30,27,75,.25);cursor:pointer;animation:popIn .25s ease both}
+@keyframes popIn{from{opacity:0;transform:translateY(-10px) scale(.97)}to{opacity:1;transform:none}}
+
+/* login hero: floating 3D cards */
+.scene{perspective:1100px;height:300px;position:relative;margin:28px 0 8px}
+.stack{position:absolute;inset:0;transform-style:preserve-3d;animation:orbit 16s ease-in-out infinite alternate}
+@keyframes orbit{from{transform:rotateX(14deg) rotateY(-24deg)}to{transform:rotateX(6deg) rotateY(18deg)}}
+.fcard{position:absolute;width:250px;padding:14px 16px;border-radius:18px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.28);backdrop-filter:blur(8px);box-shadow:0 24px 50px rgba(0,0,0,.35);color:#fff;font-size:13px}
+.fcard b{display:block;font-size:14px;margin-bottom:6px}
+.fc1{left:2%;top:6%;transform:translateZ(60px);animation:bob 6s ease-in-out infinite}
+.fc2{left:30%;top:34%;transform:translateZ(0);animation:bob 7s ease-in-out -2s infinite}
+.fc3{left:8%;top:62%;transform:translateZ(-60px);animation:bob 8s ease-in-out -4s infinite}
+@keyframes bob{0%,100%{translate:0 0}50%{translate:0 -12px}}
+.fbar{height:8px;border-radius:6px;background:rgba(255,255,255,.18);overflow:hidden;margin-top:6px}.fbar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#67e8f9,#a5b4fc)}
+@media (prefers-reduced-motion:reduce){.stack,.fcard{animation:none!important}}
+@media(max-width:1100px){.scene{display:none}}
+
+/* misc */
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%}
+.sticky-bar{position:sticky;top:60px;z-index:15}
+.timerbar{display:flex;align-items:center;gap:10px;padding:6px 12px;border-radius:999px;background:linear-gradient(135deg,#ecfdf5,#e0f2fe);border:1px solid #a7f3d0;font-weight:700;font-size:13px}
+.timerbar .rec{width:10px;height:10px;border-radius:50%;background:#ef4444;animation:blink 1.2s ease-in-out infinite}
+@keyframes blink{50%{opacity:.25}}
+.cal-c.hol{background:#fff7ed;border-color:#fed7aa}
+.mention{background:#eef0ff;color:#4338ca;border-radius:6px;padding:0 3px;font-weight:700}
+
+/* ---------- responsive: every screen from 320px phones to 4K ---------- */
+.grid>*{min-width:0}
+.page,.main{min-width:0}
+.page{max-width:87.5rem}                         /* grows with the text size on very large screens */
+@media (min-width:1920px){html{font-size:17px}}
+@media (min-width:2560px){html{font-size:20px}}
+@media (min-width:3400px){html{font-size:26px}}
+img,svg,video,canvas{max-width:100%}
+.hscroll{-webkit-overflow-scrolling:touch}
+/* small phones */
+@media (max-width:600px){
+  .page{padding:12px}
+  .topbar{gap:4px}
+  .cal{gap:3px}.cal-c{min-height:58px;padding:3px 4px}.cal-n{font-size:12px}
+  .cal-sub{display:none}
+  .pill-dot{font-size:0!important;width:9px;height:9px;padding:0!important;background:currentColor!important}
+  .cal-h{font-size:10px}
+  .kanban{grid-template-columns:repeat(5,minmax(240px,86vw))}
+  .chat{height:calc(100dvh - 210px);min-height:380px}
+  .bub{max-width:88%}
+  .login-form{padding:20px}
+  .MuiDialog-paper{margin:10px!important;width:calc(100% - 20px)!important;max-width:none!important;max-height:calc(100% - 20px)!important}
+  .chat-pop{min-width:0;width:calc(100vw - 24px)}
+  .timerbar{padding:4px 8px;gap:6px;font-size:12px}
+}
+@media (max-width:360px){.timerbar .MuiTypography-root:first-of-type{display:none}.sb-wrap{width:240px}}
+/* landscape phones: short screens */
+@media (max-height:480px) and (orientation:landscape){.sb-link{padding:7px 12px}.login-art{display:none}.login{grid-template-columns:1fr}.chat{height:calc(100dvh - 140px)}}

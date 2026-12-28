@@ -4,7 +4,7 @@ import { Button, Chip, Dialog, DialogContent, Divider, IconButton, Tab, Tabs } f
 import type { SxProps, Theme } from "@mui/material/styles";
 import CloseIcon from "@mui/icons-material/CloseRounded";
 import { post, put } from "../lib/api";
-import { fmtDate, fmtAgo } from "../lib/util";
+import { fmtDate, fmtAgo, ROLE_LABEL } from "../lib/util";
 import { useAuth } from "../state/Auth";
 import { useData } from "../state/Data";
 import { Box, Typography, UserAvatar } from "./Common";
@@ -63,14 +63,22 @@ export default function MemberDialog({
   const [task, setTask] = useState(false);
   const [busy, setBusy] = useState(false);
   const [creds, setCreds] = useState<{ email: string; password: string } | null>(null);
+  const { projects } = useData();
   const mgr = me?.role === "manager";
+  // a team lead works with the people in the projects she leads
+  const inMyTeam = me?.role === "lead" && projects.some((p) => p.lead === me._id && p.members.includes(userId));
   const self = me?._id === userId;
-  const canReport = mgr || self;
+  const canReport = mgr || self || inMyTeam;
   // Employees who can't see the Report tab must never land on it.
   const [tab, setTab] = useState(canReport ? initialTab : 0);
 
   if (!u) return null;
 
+  const reset2fa = async () => {
+    if (!window.confirm(`Turn off two-step login for ${u.name}? Use this if they lost their phone. They can switch it on again in their profile.`)) return;
+    setBusy(true);
+    try { await post(`/users/${u._id}/reset-2fa`); toast("Two-step login was reset"); invalidate(); } catch (e) { toast((e as Error).message, "error"); } finally { setBusy(false); }
+  };
   const resetPw = async () => {
     if (busy) return;
     if (!window.confirm(`Reset the password for ${u.name}? They will need the new temporary password to sign in.`)) return;
@@ -116,8 +124,8 @@ export default function MemberDialog({
           <Box sx={chipRowSx}>
             <Chip
               size="small"
-              label={u.role === "manager" ? "Manager" : "Team member"}
-              color={u.role === "manager" ? "primary" : "default"}
+              label={ROLE_LABEL[u.role] ?? "Team member"}
+              color={u.role === "manager" ? "primary" : u.role === "lead" ? "secondary" : "default"}
             />
             {online.has(u._id) && <Chip size="small" color="success" label="Online" />}
             {!u.active && <Chip size="small" color="error" label="Deactivated" />}
@@ -157,12 +165,17 @@ export default function MemberDialog({
                   Message
                 </Button>
               )}
-              {mgr && u.active && u.role === "employee" && (
+              {(mgr || inMyTeam) && u.active && u.role !== "manager" && !self && (
                 <Button variant="outlined" onClick={() => setTask(true)}>
                   Assign task
                 </Button>
               )}
               {mgr && <Button onClick={() => setEdit(true)}>Edit</Button>}
+              {mgr && !self && u.twoFactorEnabled && (
+                <Button onClick={reset2fa} disabled={busy}>
+                  Reset 2-step login
+                </Button>
+              )}
               {mgr && !self && (
                 <Button onClick={resetPw} disabled={busy}>
                   Reset password

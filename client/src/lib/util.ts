@@ -27,7 +27,11 @@ export const monthOf = (s: string) => s.slice(0, 7);
 export const shiftMonth = (m: string, n: number) => { const [y, mo] = m.split("-").map(Number); const d = new Date(Date.UTC(y, mo - 1 + n, 1)); return d.toISOString().slice(0, 7); };
 export const monthLabel = (m: string) => { const [y, mo] = m.split("-").map(Number); return `${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][mo - 1]} ${y}`; };
 export const monthRange = (m: string) => { const first = m + "-01", last = addDays(shiftMonth(m, 1) + "-01", -1); return { first, last }; };
-export const workingDaysBetween = (from: string, to: string, workDays = [1, 2, 3, 4, 5]) => { let n = 0; for (let d = from; d <= to && n < 500; d = addDays(d, 1)) if (workDays.includes(new Date(d + "T00:00:00Z").getUTCDay())) n++; return n; };
+// Counts working days, skipping the company's non-working weekdays and holidays (only a preview: the server has the final say).
+export const workingDaysBetween = (from: string, to: string, workDays = [1, 2, 3, 4, 5, 6], holidays: Set<string> = new Set()) => { let n = 0; for (let d = from, i = 0; d <= to && i < 500; d = addDays(d, 1), i++) if (workDays.includes(new Date(d + "T00:00:00Z").getUTCDay()) && !holidays.has(d)) n++; return n; };
+export const fmtMoney = (n?: number | null) => `₹${(Number(n) || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+export const LEAVE_LABEL: Record<string, string> = { casual: "Casual", sick: "Sick", earned: "Earned", unpaid: "Unpaid", other: "Other" };
+export const ROLE_LABEL: Record<string, string> = { manager: "Manager", lead: "Team lead", employee: "Team member" };
 export const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]?.toUpperCase()).join("");
 export const avatarColor = (s: string) => { let h = 0; for (const c of s || "?") h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h} 60% 45%)`; };
 // Cells that start with = + - @ would run as formulas when opened in Excel, so text cells get a leading apostrophe.

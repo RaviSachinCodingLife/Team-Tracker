@@ -14,7 +14,12 @@ const Logs = lazy(() => import("./pages/Logs"));
 const Attendance = lazy(() => import("./pages/Attendance"));
 const Leaves = lazy(() => import("./pages/Leaves"));
 const Chat = lazy(() => import("./pages/Chat"));
-const Roadmap = lazy(() => import("./pages/Roadmap"));
+const Projects = lazy(() => import("./pages/Projects"));
+const Announcements = lazy(() => import("./pages/Announcements"));
+const Requests = lazy(() => import("./pages/Requests"));
+const Hrms = lazy(() => import("./pages/Hrms"));
+const Payslips = lazy(() => import("./pages/Payslips"));
+const Overtime = lazy(() => import("./pages/Overtime"));
 
 export default function App() {
   const { user, booting } = useAuth();
@@ -31,7 +36,12 @@ export default function App() {
         <Route path="attendance" element={<Attendance />} />
         <Route path="leaves" element={<Leaves />} />
         <Route path="chat" element={<Chat />} />
-        <Route path="roadmap" element={<Roadmap />} />
+        <Route path="projects" element={<Projects />} />
+        <Route path="announcements" element={<Announcements />} />
+        <Route path="requests" element={<Requests />} />
+        <Route path="hrms" element={user.role === "manager" ? <Hrms /> : <Navigate to="/" replace />} />
+        <Route path="overtime" element={user.role === "manager" ? <Overtime /> : <Navigate to="/" replace />} />
+        <Route path="payslips" element={user.role !== "manager" ? <Payslips /> : <Navigate to="/" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

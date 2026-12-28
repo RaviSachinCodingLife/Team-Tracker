@@ -41,3 +41,31 @@ export const get = <T,>(p: string) => api<T>("GET", p);
 export const post = <T,>(p: string, b?: unknown) => api<T>("POST", p, b ?? {});
 export const put = <T,>(p: string, b?: unknown) => api<T>("PUT", p, b ?? {});
 export const del = <T,>(p: string) => api<T>("DELETE", p);
+
+// ---- files: downloads and uploads need the login header, so they go through fetch instead of plain links ----
+async function rawFetch(method: string, path: string, body?: BodyInit, contentType?: string): Promise<Response> {
+  let res: Response;
+  try { res = await fetch(API + path, { method, headers: { ...(contentType ? { "Content-Type": contentType } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body }); }
+  catch { throw new ApiError("Cannot reach the server. If it was idle, wait about a minute for it to wake up and try again."); }
+  if (!res.ok) {
+    let msg = res.statusText || "Request failed";
+    try { msg = ((await res.json()) as { error?: string }).error || msg; } catch { /* not json */ }
+    if (res.status === 401 && token) onUnauthorized?.();
+    throw new ApiError(msg, res.status);
+  }
+  return res;
+}
+// Saves a server file (Excel / PDF / CSV / attachment) to the computer.
+export async function downloadFile(path: string, fallbackName = "download"): Promise<void> {
+  const res = await rawFetch("GET", path);
+  const cd = res.headers.get("content-disposition") || "";
+  const m = /filename\*=UTF-8''([^;]+)|filename="([^"]+)"/i.exec(cd);
+  const name = m ? decodeURIComponent(m[1] || m[2]) : fallbackName;
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+export async function uploadFile<T>(path: string, file: File): Promise<T> {
+  const res = await rawFetch("POST", `${path}?name=${encodeURIComponent(file.name)}&type=${encodeURIComponent(file.type || "application/octet-stream")}`, file, "application/octet-stream");
+  return (await res.json()) as T;
+}

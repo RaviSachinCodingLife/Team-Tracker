@@ -6,7 +6,7 @@ import type { SxProps, Theme } from "@mui/material/styles";
 import { Box, Typography } from "./Common";
 import { put } from "../lib/api";
 import { fmtMinutes } from "../lib/util";
-import type { Task, WorkLog } from "../lib/types";
+import type { Rules, Task, WorkLog } from "../lib/types";
 import { useApi, useData } from "../state/Data";
 
 interface Row {
@@ -14,15 +14,13 @@ interface Row {
   description: string;
   start: string;
   end: string;
+  source?: string; // "timer" for entries the start/stop timer wrote
 }
 
 interface RowError {
   field: "description" | "time" | null;
   msg: string;
 }
-
-// Latest time of day an entry may end (23:59). Working hours are only a guide, not a limit.
-const DAY_END = 23 * 60 + 59;
 
 const NO_ERROR: RowError = { field: null, msg: "" };
 
@@ -35,7 +33,7 @@ const toHM = (n: number) => `${String(Math.floor(n / 60)).padStart(2, "0")}:${St
 /* Style constants typed as SxProps<Theme> to avoid TS2590 */
 const rowSx: SxProps<Theme> = {
   display: "grid",
-  gridTemplateColumns: { xs: "1fr 1fr", md: "1.3fr 2fr 110px 110px 40px" },
+  gridTemplateColumns: { xs: "1fr 1fr", md: "1.7fr 2fr 110px 110px 40px" },
   gap: 1,
   mb: 1.2,
   alignItems: "start",
@@ -51,8 +49,10 @@ const footerSx: SxProps<Theme> = {
 };
 
 // The daily work log: what you did, on which task, from what time to what time (inside working hours).
-export default function DailyLogForm({ date, onSaved }: { date: string; onSaved?: () => void }) {
-  const { rules, invalidate, toast } = useData();
+export default function DailyLogForm({ date, onSaved, final = false }: { date: string; onSaved?: () => void; final?: boolean }) {
+  const { rules: globalRules, invalidate, toast } = useData();
+  const rulesQ = useApi<Rules>(`/logs/rules?date=${date}`); // the window grows when overtime was approved for that day
+  const rules = rulesQ.data ?? globalRules;
   const logQ = useApi<WorkLog[]>(`/logs?date=${date}`);
   const tasksQ = useApi<Task[]>("/tasks");
   const [rows, setRows] = useState<Row[]>([]);
@@ -62,9 +62,11 @@ export default function DailyLogForm({ date, onSaved }: { date: string; onSaved?
   const [showErrors, setShowErrors] = useState(false);
   const initFor = useRef("");
 
-  const start = rules?.start ?? "08:10";
-  const end = rules?.end ?? "19:00";
-  const startMin = toMin(start) ?? 8 * 60 + 10;
+  const start = rules?.start ?? "00:00";
+  const end = rules?.end ?? "23:59";
+  const startMin = toMin(start) ?? 0;
+  const endMin = toMin(end) ?? 23 * 60 + 59;
+  const workMin = rules?.workMinutes ?? 480;
   const existing = logQ.data?.[0];
 
   useEffect(() => {
@@ -80,15 +82,17 @@ export default function DailyLogForm({ date, onSaved }: { date: string; onSaved?
           description: e.description,
           start: e.start,
           end: e.end,
+          source: e.source,
         }))
       );
       setNote(existing.note || "");
     } else {
-      const s = toMin(rules.start) ?? startMin;
-      setRows([{ task: "", description: "", start: toHM(s), end: toHM(Math.min(s + 60, DAY_END)) }]);
+      const s = toMin(rules.workStart ?? rules.start) ?? startMin; // suggest the usual start time, but any time is allowed
+      const e = toMin(rules.end) ?? endMin;
+      setRows([{ task: "", description: "", start: toHM(s), end: toHM(Math.min(s + 60, e)) }]);
       setNote("");
     }
-  }, [logQ.data, existing, date, rules, startMin]);
+  }, [logQ.data, existing, date, rules, startMin, endMin]);
 
   const errors: RowError[] = useMemo(
     () =>
@@ -98,6 +102,7 @@ export default function DailyLogForm({ date, onSaved }: { date: string; onSaved?
         if (!r.description.trim()) return { field: "description", msg: "Describe what you did" };
         if (s === null || e === null) return { field: "time", msg: "Start and end time are required" };
         if (e <= s) return { field: "time", msg: "End must be after start" };
+        if (s < startMin || e > endMin) return { field: "time", msg: `Keep times between ${start} and ${end}` };
         for (let j = 0; j < rows.length; j++) {
           if (j === i) continue;
           const s2 = toMin(rows[j].start);
@@ -106,7 +111,7 @@ export default function DailyLogForm({ date, onSaved }: { date: string; onSaved?
         }
         return NO_ERROR;
       }),
-    [rows]
+    [rows, start, end, startMin, endMin]
   );
 
   const hasErrors = errors.some((x) => x.field !== null);
@@ -124,8 +129,8 @@ export default function DailyLogForm({ date, onSaved }: { date: string; onSaved?
     setRows((p) => {
       const last = p[p.length - 1];
       const lastEnd = last ? toMin(last.end) : null;
-      const s = Math.min(lastEnd ?? startMin, DAY_END - 15);
-      return [...p, { task: "", description: "", start: toHM(s), end: toHM(Math.min(s + 60, DAY_END)) }];
+      const s = Math.max(startMin, Math.min(lastEnd ?? startMin, endMin - 15));
+      return [...p, { task: "", description: "", start: toHM(s), end: toHM(Math.min(s + 60, endMin)) }];
     });
 
   const myTasks = [...(tasksQ.data ?? [])].sort(
@@ -143,9 +148,10 @@ export default function DailyLogForm({ date, onSaved }: { date: string; onSaved?
       await put(`/logs/${date}`, {
         entries: rows.map((r) => ({ ...r, description: r.description.trim(), task: r.task || undefined })),
         note,
+        final,
       });
       setShowErrors(false);
-      toast("Work log saved. Your manager has been notified.");
+      toast(total === workMin ? "Work log saved. Your manager has been notified." : total < workMin ? `Work log saved. You are ${fmtMinutes(workMin - total)} short of ${fmtMinutes(workMin)}, so your manager is told.` : `Work log saved. ${fmtMinutes(total - workMin)} extra, so your manager is told.`, total === workMin ? "success" : "warning");
       invalidate();
       onSaved?.();
     } catch (e) {
@@ -158,8 +164,8 @@ export default function DailyLogForm({ date, onSaved }: { date: string; onSaved?
   return (
     <Box>
       <Alert severity="info" sx={{ mb: 2 }}>
-        Standard working hours are <b>{start} to {end}</b>, but you can log any time of day, including extra hours.
-        Add every task you worked on with the time spent. Your manager sees this log.
+        You can add log entries at <b>any time of the day</b> ({start} to {end}). Add every task you worked on with the time spent. You should log{" "}
+        <b>{fmtMinutes(workMin)}</b> a day. Your manager sees this log.
       </Alert>
 
       {rows.map((r, i) => {
@@ -173,14 +179,14 @@ export default function DailyLogForm({ date, onSaved }: { date: string; onSaved?
           <Box key={i} sx={rowSx}>
             <TextField
               select
-              label="Task (optional)"
+              label="Task or work type"
               value={taskValue}
               onChange={(e) => set(i, "task", e.target.value)}
-              InputLabelProps={{ shrink: true }}
-              SelectProps={{ displayEmpty: true }}
               sx={fullOnMobileSx}
+              SelectProps={{ displayEmpty: true }}
+              InputLabelProps={{ shrink: true }}
             >
-              <MenuItem value="">General / other work</MenuItem>
+              <MenuItem value="">General / other work (no task)</MenuItem>
               {myTasks.map((t) => (
                 <MenuItem key={t._id} value={t._id}>
                   {t.title}
@@ -202,7 +208,7 @@ export default function DailyLogForm({ date, onSaved }: { date: string; onSaved?
               value={r.start}
               onChange={(e) => set(i, "start", e.target.value)}
               InputLabelProps={{ shrink: true }}
-              inputProps={{ step: 300 }}
+              inputProps={{ min: start, max: end, step: 300 }}
               error={timeError}
             />
 
@@ -212,7 +218,7 @@ export default function DailyLogForm({ date, onSaved }: { date: string; onSaved?
               value={r.end}
               onChange={(e) => set(i, "end", e.target.value)}
               InputLabelProps={{ shrink: true }}
-              inputProps={{ step: 300 }}
+              inputProps={{ min: start, max: end, step: 300 }}
               error={timeError}
             />
 
@@ -224,6 +230,11 @@ export default function DailyLogForm({ date, onSaved }: { date: string; onSaved?
               <DeleteIcon />
             </IconButton>
 
+            {r.source === "timer" && (
+              <Typography variant="caption" color="text.secondary" sx={errorTextSx}>
+                Added automatically by your timer
+              </Typography>
+            )}
             {showMsg && (
               <Typography variant="caption" color="error" sx={errorTextSx}>
                 {err.msg}
@@ -252,6 +263,10 @@ export default function DailyLogForm({ date, onSaved }: { date: string; onSaved?
           {serverError}
         </Alert>
       )}
+
+      <Alert severity={total === workMin ? "success" : total < workMin ? "warning" : "info"} sx={{ mb: 2 }}>
+        {total === workMin ? `Perfect: ${fmtMinutes(workMin)} logged.` : total < workMin ? `${fmtMinutes(workMin - total)} short of the ${fmtMinutes(workMin)} expected. Your manager is notified when you save.` : `${fmtMinutes(total - workMin)} more than ${fmtMinutes(workMin)}. Your manager is notified when you save.`}
+      </Alert>
 
       <Box sx={footerSx}>
         <Typography sx={{ fontWeight: 700 }}>Total: {fmtMinutes(total)}</Typography>

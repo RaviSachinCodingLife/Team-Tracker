@@ -145,7 +145,8 @@ export default function UserForm({
             <TextField label="Location" value={f.location} onChange={set("location")} />
             <TextField select label="Role" value={f.role} onChange={set("role")}>
               <MenuItem value="employee">Team member</MenuItem>
-              <MenuItem value="manager">Manager</MenuItem>
+              <MenuItem value="lead">Team lead (limited manager rights)</MenuItem>
+              <MenuItem value="manager">Manager (full access)</MenuItem>
             </TextField>
             {!initial && (
               <TextField

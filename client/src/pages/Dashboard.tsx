@@ -19,7 +19,7 @@ import {
 } from "../components/Common";
 import { ProgressBar } from "../components/TaskBits";
 import { fmtDate, fmtMinutes, fmtShort, fmtTime } from "../lib/util";
-import type { DayStatus, EmpDash, MgrDash } from "../lib/types";
+import type { DayStatus, EmpDash, LeadDash, MgrDash, TeamDash } from "../lib/types";
 import { useAuth } from "../state/Auth";
 import { useApi, useData } from "../state/Data";
 
@@ -29,6 +29,7 @@ const ST: Record<DayStatus, { label: string; color: string }> = {
   absent: { label: "Absent", color: "#ef4444" },
   leave: { label: "On leave", color: "#3b82f6" },
   weekend: { label: "Off", color: "#94a3b8" },
+  holiday: { label: "Holiday", color: "#f97316" },
   future: { label: "-", color: "#94a3b8" },
   na: { label: "-", color: "#94a3b8" },
 };
@@ -75,6 +76,8 @@ const taskRowSx: SxProps<Theme> = {
   borderRadius: 2,
   "&:hover": { bgcolor: "#f5f6ff" },
 };
+const leadHeadSx: SxProps<Theme> = { display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap", mb: 1.5 };
+const leadMineSx: SxProps<Theme> = { mt: 4, mb: 1.5 };
 const taskHeadSx: SxProps<Theme> = { display: "flex", justifyContent: "space-between", gap: 1, mb: 0.7 };
 
 // Makes a clickable Box keyboard accessible (Enter or Space).
@@ -93,7 +96,7 @@ const clickable = (go: () => void) => ({
 export default function Dashboard() {
   const { user } = useAuth();
   const nav = useNavigate();
-  const q = useApi<MgrDash | EmpDash>("/reports/dashboard");
+  const q = useApi<MgrDash | LeadDash | EmpDash>("/reports/dashboard");
   const d = q.data;
   const first = (user?.name ?? "").trim().split(" ")[0];
   const title = first ? `${greet()}, ${first}` : greet();
@@ -104,7 +107,7 @@ export default function Dashboard() {
         title={title}
         subtitle={d ? fmtDate(d.today) : "Loading your workspace"}
         actions={
-          d?.role === "manager" ? (
+          d?.role === "manager" || d?.role === "lead" ? (
             <Button variant="contained" startIcon={<AddIcon />} onClick={() => nav("/tasks?new=1")}>
               New task
             </Button>
@@ -114,12 +117,27 @@ export default function Dashboard() {
       <ErrorBar error={q.error} onRetry={q.reload} />
       <Loading show={q.loading && !d} />
       {d?.role === "manager" && <Manager d={d} />}
+      {d?.role === "lead" && (
+        <>
+          <Box sx={leadHeadSx}>
+            <Typography variant="h6">Your team</Typography>
+            {d.projects.map((p) => (
+              <Chip key={p._id} size="small" variant="outlined" label={p.name} avatar={<span className="dot" style={{ background: p.color, marginLeft: 8 }} />} />
+            ))}
+          </Box>
+          <Manager d={d} lead />
+          <Typography variant="h6" sx={leadMineSx}>
+            My own work
+          </Typography>
+          <Employee d={d.mine} />
+        </>
+      )}
       {d?.role === "employee" && <Employee d={d} />}
     </>
   );
 }
 
-function Manager({ d }: { d: MgrDash }) {
+function Manager({ d, lead = false }: { d: TeamDash; lead?: boolean }) {
   const nav = useNavigate();
   const { userById } = useData();
   const s = d.stats;
@@ -139,6 +157,8 @@ function Manager({ d }: { d: MgrDash }) {
         <StatCard label="Overdue" value={s.overdue} color="#ef4444" onClick={() => nav("/tasks?filter=overdue")} />
         <StatCard label="At risk / delayed" value={s.atRisk} color="#f59e0b" onClick={() => nav("/reports")} />
         <StatCard label="Completed this week" value={s.completedWeek} color="#3b82f6" />
+        {!lead && <StatCard label="Overtime (7 days)" value={s.overtimeDays ?? 0} color="#f97316" hint="Days above the expected hours" onClick={() => nav("/overtime")} />}
+        {!lead && <StatCard label="Approvals waiting" value={s.pendingApprovals ?? 0} color="#0ea5e9" hint="Leaves, WFH, overtime, corrections" onClick={() => nav("/leaves")} />}
       </Box>
 
       <Box className="grid g2">
@@ -152,7 +172,7 @@ function Manager({ d }: { d: MgrDash }) {
 
         <Card>
           <Typography variant="h6" sx={cardTitleSx}>
-            Team today
+            {lead ? "Your team today" : "Team today"}
           </Typography>
           {d.today_team.length === 0 && (
             <Empty
@@ -180,6 +200,7 @@ function Manager({ d }: { d: MgrDash }) {
                       {t.status === "present" && t.in ? `In since ${fmtTime(t.in)}` : t.user.jobTitle}
                     </Typography>
                   </Box>
+                  {t.wfh && t.status === "present" && <Chip size="small" label="WFH" variant="outlined" />}
                   <Chip size="small" label={st.label} sx={chipSx} />
                 </Box>
               );
